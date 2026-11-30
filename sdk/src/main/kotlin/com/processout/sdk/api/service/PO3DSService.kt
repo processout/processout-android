@@ -11,6 +11,10 @@ import com.processout.sdk.core.ProcessOutResult
  */
 interface PO3DSService {
 
+    /** 3DS SDK version. */
+    val version: String?
+        get() = null
+
     /**
      * Creates [PO3DS2AuthenticationRequest] that will be passed to 3DS Server for the AReq.
      */

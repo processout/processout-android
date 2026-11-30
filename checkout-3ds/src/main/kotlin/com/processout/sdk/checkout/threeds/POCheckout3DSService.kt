@@ -53,6 +53,8 @@ class POCheckout3DSService private constructor(
         const val VERSION = BuildConfig.THREEDS_SDK_VERSION
     }
 
+    override val version: String = VERSION
+
     private var state: Checkout3DSServiceState = Idle
 
     override fun authenticationRequest(
