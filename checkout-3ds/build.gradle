@@ -75,6 +75,7 @@ kotlin {
 def setBuildConfig(buildType) {
     buildType.buildConfigField("String", "LIBRARY_NAME", "\"ProcessOut Android SDK - Checkout 3DS\"")
     buildType.buildConfigField("String", "LIBRARY_VERSION", "\"$publishVersion\"")
+    buildType.buildConfigField("String", "THREEDS_SDK_VERSION", "\"$checkout3dsSdkVersion\"")
 }
 
 dependencies {
