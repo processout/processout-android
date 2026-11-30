@@ -74,7 +74,7 @@ kotlin {
 
 @SuppressWarnings('GrMethodMayBeStatic')
 def setBuildConfig(buildType) {
-    buildType.buildConfigField("String", "LIBRARY_NAME", "\"ProcessOut Android SDK - Netcetera 3DS\"")
+    buildType.buildConfigField("String", "LIBRARY_NAME", "\"$publishDescription\"")
     buildType.buildConfigField("String", "LIBRARY_VERSION", "\"$publishVersion\"")
 }
 

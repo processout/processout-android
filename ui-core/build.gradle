@@ -78,7 +78,7 @@ composeCompiler {
 
 @SuppressWarnings('GrMethodMayBeStatic')
 def setBuildConfig(buildType) {
-    buildType.buildConfigField("String", "LIBRARY_NAME", "\"ProcessOut Android SDK - UI Core\"")
+    buildType.buildConfigField("String", "LIBRARY_NAME", "\"$publishDescription\"")
     buildType.buildConfigField("String", "LIBRARY_VERSION", "\"$publishVersion\"")
 }
 
