@@ -33,6 +33,9 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
         repository.authorizeInvoice(request)
             .onSuccess { response ->
@@ -72,6 +75,9 @@ internal class DefaultInvoicesService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<Unit>) -> Unit
     ): Job = scope.launch {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
         repository.authorizeInvoice(request)
             .onSuccess { response ->
@@ -109,6 +115,9 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<Unit> {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
         return try {
             repository.authorizeInvoice(request)
@@ -167,6 +176,9 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<POInvoiceAuthorizationResponse> {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
         return try {
             repository.authorizeInvoice(request)

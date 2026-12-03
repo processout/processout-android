@@ -48,6 +48,13 @@ class POCheckout3DSService private constructor(
         fun build(): PO3DSService = POCheckout3DSService(activity, delegate, environment)
     }
 
+    companion object {
+        /** Checkout 3DS SDK version. */
+        const val VERSION = BuildConfig.THREEDS_SDK_VERSION
+    }
+
+    override val version: String = VERSION
+
     private var state: Checkout3DSServiceState = Idle
 
     override fun authenticationRequest(

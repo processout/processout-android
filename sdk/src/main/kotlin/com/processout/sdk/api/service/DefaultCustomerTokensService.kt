@@ -36,6 +36,9 @@ internal class DefaultCustomerTokensService(
         request: POAssignCustomerTokenRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(
             POLogAttribute.CUSTOMER_ID to request.customerId,
             POLogAttribute.CUSTOMER_TOKEN_ID to request.tokenId
@@ -90,6 +93,9 @@ internal class DefaultCustomerTokensService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<POCustomerToken>) -> Unit
     ): Job = scope.launch {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(
             POLogAttribute.CUSTOMER_ID to request.customerId,
             POLogAttribute.CUSTOMER_TOKEN_ID to request.tokenId
@@ -142,6 +148,9 @@ internal class DefaultCustomerTokensService(
         request: POAssignCustomerTokenRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<POCustomerToken> {
+        val request = request.copy(
+            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
+        )
         val logAttributes = mapOf(
             POLogAttribute.CUSTOMER_ID to request.customerId,
             POLogAttribute.CUSTOMER_TOKEN_ID to request.tokenId

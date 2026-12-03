@@ -89,7 +89,7 @@ ext {
     slf4jVersion = '1.7.36'
 
     netcetera3dsSdkVersion = '2.6.1.0'
-    checkout3dsSdkVersion = '3.5.3'
+    checkout3dsSdkVersion = '3.7.0'
 
     junitVersion = '4.13.2'
     mockitoVersion = '5.23.0'

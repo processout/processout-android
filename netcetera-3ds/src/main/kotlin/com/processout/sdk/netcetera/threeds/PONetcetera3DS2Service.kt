@@ -56,6 +56,8 @@ class PONetcetera3DS2Service(
         const val VERSION = BuildConfig.LIBRARY_VERSION
     }
 
+    override val version: String = VERSION
+
     private data class Encryption(
         val publicKey: String,
         val publicKeyId: String?

@@ -132,9 +132,12 @@ class PODynamicCheckoutLauncher private constructor(
             coroutineScope = scope
         ) { request ->
             scope.launch {
-                val invoiceAuthorizationRequest = delegate.invoiceAuthorizationRequest(
+                var invoiceAuthorizationRequest = delegate.invoiceAuthorizationRequest(
                     paymentMethod = request.paymentMethod,
                     request = request.request
+                )
+                invoiceAuthorizationRequest = invoiceAuthorizationRequest.copy(
+                    thirdPartySdkVersion = invoiceAuthorizationRequest.thirdPartySdkVersion ?: threeDSService.version
                 )
                 eventDispatcher.send(request.toResponse(invoiceAuthorizationRequest))
             }
