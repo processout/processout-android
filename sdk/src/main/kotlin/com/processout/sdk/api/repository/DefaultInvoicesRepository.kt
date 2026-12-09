@@ -131,6 +131,7 @@ internal class DefaultInvoicesRepository(
     ) = apiCall { api.resolveUrl(request) }
         .map { it.toModel() }
 
+    @Suppress("DEPRECATION")
     private fun POInvoiceAuthorizationRequest.withDeviceData() =
         InvoiceAuthorizationRequestWithDeviceData(
             source = source,
