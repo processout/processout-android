@@ -15,10 +15,10 @@ import com.squareup.moshi.JsonClass
  * @param verify Boolean value that indicates whether token should be verified.
  * Make sure to also pass valid [invoiceId] if you want verification to happen. Default value is _false_.
  * @param invoiceId Invoice identifier that will be used for token verification.
- * @param thirdPartySdkVersion Can be used for a 3DS2 request to indicate which third party SDK is used for the call.
+ * @param thirdPartySdkVersion __Deprecated:__ implement [PO3DSService.version][com.processout.sdk.api.service.PO3DSService.version] instead.
  * @param metadata Additional metadata.
  */
-data class POAssignCustomerTokenRequest(
+data class POAssignCustomerTokenRequest @Deprecated(message = "Use alternative constructor.") constructor(
     val customerId: String,
     val tokenId: String,
     val source: String,
@@ -26,9 +26,46 @@ data class POAssignCustomerTokenRequest(
     val enableThreeDS2: Boolean = true,
     val verify: Boolean = false,
     val invoiceId: String? = null,
+    @Deprecated(message = "Implement PO3DSService.version instead.")
     val thirdPartySdkVersion: String? = null,
     val metadata: Map<String, String>? = null
-)
+) {
+
+    /**
+     * Request parameters used to assign new source to existing customer token and potentially verify it.
+     *
+     * @param customerId ID of the customer who token belongs to.
+     * @param tokenId Token ID that belong to the customer.
+     * @param source Payment source to associate with token. The source can be a card, an APM or a gateway request.
+     * For the source to be valid, you must not have used it for any previous payment or to create any other customer tokens.
+     * @param preferredScheme Card scheme or co-scheme that should get priority if it is available.
+     * @param enableThreeDS2 Boolean value indicating whether 3DS2 is enabled. Default value is _true_.
+     * @param verify Boolean value that indicates whether token should be verified.
+     * Make sure to also pass valid [invoiceId] if you want verification to happen. Default value is _false_.
+     * @param invoiceId Invoice identifier that will be used for token verification.
+     * @param metadata Additional metadata.
+     */
+    constructor(
+        customerId: String,
+        tokenId: String,
+        source: String,
+        preferredScheme: String? = null,
+        enableThreeDS2: Boolean = true,
+        verify: Boolean = false,
+        invoiceId: String? = null,
+        metadata: Map<String, String>? = null
+    ) : this(
+        customerId = customerId,
+        tokenId = tokenId,
+        source = source,
+        preferredScheme = preferredScheme,
+        enableThreeDS2 = enableThreeDS2,
+        verify = verify,
+        invoiceId = invoiceId,
+        thirdPartySdkVersion = null,
+        metadata = metadata
+    )
+}
 
 @JsonClass(generateAdapter = true)
 internal data class AssignCustomerTokenRequestWithDeviceData(
