@@ -36,6 +36,7 @@ internal class DefaultCustomerTokensService(
         request: POAssignCustomerTokenRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )
@@ -93,6 +94,7 @@ internal class DefaultCustomerTokensService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<POCustomerToken>) -> Unit
     ): Job = scope.launch {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )
@@ -148,6 +150,7 @@ internal class DefaultCustomerTokensService(
         request: POAssignCustomerTokenRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<POCustomerToken> {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )

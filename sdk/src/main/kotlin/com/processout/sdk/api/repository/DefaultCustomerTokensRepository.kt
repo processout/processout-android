@@ -81,6 +81,7 @@ internal class DefaultCustomerTokensRepository(
             deviceData = contextGraph.deviceData
         )
 
+    @Suppress("DEPRECATION")
     private fun POAssignCustomerTokenRequest.withDeviceData() =
         AssignCustomerTokenRequestWithDeviceData(
             source = source,

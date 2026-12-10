@@ -127,6 +127,7 @@ class PODynamicCheckoutLauncher private constructor(
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun dispatchInvoiceAuthorizationRequest() {
         eventDispatcher.subscribeForRequest<DynamicCheckoutInvoiceAuthorizationRequest>(
             coroutineScope = scope
