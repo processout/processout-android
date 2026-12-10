@@ -86,7 +86,6 @@ internal class DefaultCustomerTokensRepository(
         AssignCustomerTokenRequestWithDeviceData(
             source = source,
             preferredScheme = preferredScheme,
-            enableThreeDS2 = enableThreeDS2,
             verify = verify,
             invoiceId = invoiceId,
             thirdPartySdkVersion = thirdPartySdkVersion,
