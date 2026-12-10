@@ -20,8 +20,8 @@ import java.util.Date
  * @param[thirdPartySdkVersion] __Deprecated:__ implement [PO3DSService.version][com.processout.sdk.api.service.PO3DSService.version] instead.
  * @param[invoiceDetailsIds] Can be used to to provide specific IDs to indicate which of items provided in invoice details list are subject to capture.
  * @param[overrideMacBlocking] __Deprecated:__ the API ignores this value. It applies only to server-side payments.
- * @param[initialSchemeTransactionId] __Deprecated:__ the API ignores this value. It applies only to server-side payments.
- * @param[autoCaptureAt] __Deprecated:__ the API ignores this value. Set auto capture date on the invoice instead.
+ * @param[initialSchemeTransactionId] Allows to specify which scheme ID to use for subsequent CIT/MITs if applicable.
+ * @param[autoCaptureAt] __Deprecated:__ the API ignores this value. Set auto_capture_at on the invoice.
  * @param[captureAmount] __Deprecated:__ the API never used this value for authorization-only requests.
  * Capture the invoice on your server instead.
  * @param[authorizeOnly] Indicates that payment should be authorized without capturing.
@@ -30,7 +30,7 @@ import java.util.Date
  * @param[allowFallbackToSale] Indicates whether the payment should fallback to sale if the gateway does not support separation between authorization and capture.
  * Default value is _false_.
  * @param[clientSecret] Client secret is a value of __X-ProcessOut-Client-Secret__ header of the invoice.
- * @param[metadata] __Deprecated:__ the API ignores this value. Set metadata on the invoice instead.
+ * @param[metadata] Operation metadata.
  */
 data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative constructor.") constructor(
     val invoiceId: String,
@@ -46,9 +46,8 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
     val invoiceDetailsIds: List<String>? = null,
     @Deprecated(message = "The API ignores this value. It applies only to server-side payments.")
     val overrideMacBlocking: Boolean = false,
-    @Deprecated(message = "The API ignores this value. It applies only to server-side payments.")
     val initialSchemeTransactionId: String? = null,
-    @Deprecated(message = "The API ignores this value. Set auto capture date on the invoice instead.")
+    @Deprecated(message = "The API ignores this value. Set auto_capture_at on the invoice.")
     val autoCaptureAt: Date? = null,
     @Deprecated(message = "The API ignores this value. Capture the invoice on your server instead.")
     val captureAmount: String? = null,
@@ -56,7 +55,6 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
     val authorizeOnly: Boolean = true,
     val allowFallbackToSale: Boolean = false,
     val clientSecret: String? = null,
-    @Deprecated(message = "The API ignores this value. Set metadata on the invoice instead.")
     val metadata: Map<String, String>? = null
 ) {
 
@@ -73,6 +71,8 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
      * @param[allowFallbackToSale] Indicates whether the payment should fallback to sale if the gateway does not support separation between authorization and capture.
      * Default value is _false_.
      * @param[clientSecret] Client secret is a value of __X-ProcessOut-Client-Secret__ header of the invoice.
+     * @param[initialSchemeTransactionId] Allows to specify which scheme ID to use for subsequent CIT/MITs if applicable.
+     * @param[metadata] Operation metadata.
      */
     constructor(
         invoiceId: String,
@@ -81,7 +81,9 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
         incremental: Boolean = false,
         preferredScheme: String? = null,
         allowFallbackToSale: Boolean = false,
-        clientSecret: String? = null
+        clientSecret: String? = null,
+        initialSchemeTransactionId: String? = null,
+        metadata: Map<String, String>? = null
     ) : this(
         invoiceId = invoiceId,
         source = source,
@@ -92,13 +94,13 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
         thirdPartySdkVersion = null,
         invoiceDetailsIds = null,
         overrideMacBlocking = false,
-        initialSchemeTransactionId = null,
+        initialSchemeTransactionId = initialSchemeTransactionId,
         autoCaptureAt = null,
         captureAmount = null,
         authorizeOnly = true,
         allowFallbackToSale = allowFallbackToSale,
         clientSecret = clientSecret,
-        metadata = null
+        metadata = metadata
     )
 
     /**
@@ -113,14 +115,14 @@ data class POInvoiceAuthorizationRequest @Deprecated(message = "Use alternative 
      * @param[preferredScheme] Card scheme or co-scheme that should get priority if it is available.
      * @param[thirdPartySdkVersion] __Deprecated:__ implement [PO3DSService.version][com.processout.sdk.api.service.PO3DSService.version] instead.
      * @param[overrideMacBlocking] __Deprecated:__ the API ignores this value. It applies only to server-side payments.
-     * @param[initialSchemeTransactionId] __Deprecated:__ the API ignores this value. It applies only to server-side payments.
-     * @param[autoCaptureAt] __Deprecated:__ the API ignores this value. Set auto capture date on the invoice instead.
+     * @param[initialSchemeTransactionId] Allows to specify which scheme ID to use for subsequent CIT/MITs if applicable.
+     * @param[autoCaptureAt] __Deprecated:__ the API ignores this value. Set auto_capture_at on the invoice.
      * @param[captureAmount] __Deprecated:__ the API never used this value for authorization-only requests.
      * Capture the invoice on your server instead.
      * @param[allowFallbackToSale] Indicates whether the payment should fallback to sale if the gateway does not support separation between authorization and capture.
      * Default value is _false_.
      * @param[clientSecret] Client secret is a value of __X-ProcessOut-Client-Secret__ header of the invoice.
-     * @param[metadata] __Deprecated:__ the API ignores this value. Set metadata on the invoice instead.
+     * @param[metadata] Operation metadata.
      */
     @Deprecated(message = "Use alternative constructor.")
     constructor(
