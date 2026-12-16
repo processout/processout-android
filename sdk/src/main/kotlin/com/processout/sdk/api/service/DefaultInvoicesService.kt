@@ -33,6 +33,7 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )
@@ -75,6 +76,7 @@ internal class DefaultInvoicesService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<Unit>) -> Unit
     ): Job = scope.launch {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )
@@ -115,6 +117,7 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<Unit> {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )
@@ -176,6 +179,7 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): ProcessOutResult<POInvoiceAuthorizationResponse> {
+        @Suppress("DEPRECATION")
         val request = request.copy(
             thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
         )

@@ -80,7 +80,6 @@ class CustomerTokensRepositoryTests {
                                                         customerId = customer.id,
                                                         tokenId = it,
                                                         source = card.id,
-                                                        enableThreeDS2 = false,
                                                         verify = true
                                                     )
                                                 ).let { assignTokenResult ->
