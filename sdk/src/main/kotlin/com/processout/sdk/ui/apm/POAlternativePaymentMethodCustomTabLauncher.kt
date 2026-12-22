@@ -28,7 +28,8 @@ import com.processout.sdk.ui.web.webview.WebViewAuthorizationActivityLauncher
  */
 class POAlternativePaymentMethodCustomTabLauncher private constructor(
     private val alternativePaymentMethods: POAlternativePaymentMethodsService,
-    private val delegateCache: WebAuthorizationDelegateCache
+    private val delegateCache: WebAuthorizationDelegateCache,
+    private val logger: POLogger
 ) {
 
     private lateinit var customTabLauncher: ActivityResultLauncher<POCustomTabConfiguration>
@@ -45,7 +46,8 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
             callback: (ProcessOutResult<POAlternativePaymentMethodResponse>) -> Unit
         ) = POAlternativePaymentMethodCustomTabLauncher(
             ProcessOut.instance.alternativePaymentMethods,
-            WebAuthorizationActivityResultDispatcher
+            WebAuthorizationActivityResultDispatcher,
+            ProcessOut.instance.logger
         ).apply {
             val activityResultHandler = ActivityResultHandler(alternativePaymentMethods, callback)
             customTabLauncher = from.registerForActivityResult(
@@ -67,7 +69,8 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
             callback: (ProcessOutResult<POAlternativePaymentMethodResponse>) -> Unit
         ) = POAlternativePaymentMethodCustomTabLauncher(
             ProcessOut.instance.alternativePaymentMethods,
-            WebAuthorizationActivityResultDispatcher
+            WebAuthorizationActivityResultDispatcher,
+            ProcessOut.instance.logger
         ).apply {
             val activityResultHandler = ActivityResultHandler(alternativePaymentMethods, callback)
             customTabLauncher = from.registerForActivityResult(
@@ -90,7 +93,8 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
         )
         fun create(from: Fragment) = POAlternativePaymentMethodCustomTabLauncher(
             ProcessOut.instance.alternativePaymentMethods,
-            WebAuthorizationActivityResultDispatcher
+            WebAuthorizationActivityResultDispatcher,
+            ProcessOut.instance.logger
         ).apply {
             customTabLauncher = from.registerForActivityResult(
                 POCustomTabAuthorizationActivityContract(from.requireActivity()),
@@ -111,7 +115,8 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
         )
         fun create(from: ComponentActivity) = POAlternativePaymentMethodCustomTabLauncher(
             ProcessOut.instance.alternativePaymentMethods,
-            WebAuthorizationActivityResultDispatcher
+            WebAuthorizationActivityResultDispatcher,
+            ProcessOut.instance.logger
         ).apply {
             customTabLauncher = from.registerForActivityResult(
                 POCustomTabAuthorizationActivityContract(from),
@@ -152,7 +157,7 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
                 )
             )
         } else {
-            POLogger.info("Custom Chrome Tabs is not supported on device. Will use WebView.")
+            logger.info("Custom Chrome Tabs is not supported on device. Will use WebView.")
             webViewFallbackLauncher.launch(
                 POWebViewConfiguration(
                     uri = uri,
@@ -184,7 +189,7 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
                 ProcessOutResult.Failure(
                     POFailure.Code.Generic(),
                     "Launcher is already running."
-                ).also { POLogger.debug("%s", it) }
+                ).also { logger.debug("%s", it) }
             )
             return
         }
@@ -214,7 +219,7 @@ class POAlternativePaymentMethodCustomTabLauncher private constructor(
     @Deprecated("Used in other deprecated functions.")
     private val activityResultCallback = ActivityResultCallback<ProcessOutActivityResult<Uri>> { result ->
         if (!delegateCache.isCached()) {
-            POLogger.warn("App process was killed during deprecated APM authorization.")
+            logger.warn("App process was killed during deprecated APM authorization.")
             return@ActivityResultCallback
         }
         result
