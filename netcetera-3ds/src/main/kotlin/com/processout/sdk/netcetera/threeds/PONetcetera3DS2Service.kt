@@ -17,6 +17,7 @@ import com.netcetera.threeds.sdk.api.transaction.challenge.events.CompletionEven
 import com.netcetera.threeds.sdk.api.transaction.challenge.events.ProtocolErrorEvent
 import com.netcetera.threeds.sdk.api.transaction.challenge.events.RuntimeErrorEvent
 import com.netcetera.threeds.sdk.api.utils.DsRidValues
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.model.threeds.PO3DS2AuthenticationRequest
 import com.processout.sdk.api.model.threeds.PO3DS2Challenge
 import com.processout.sdk.api.model.threeds.PO3DS2Configuration
@@ -58,6 +59,9 @@ class PONetcetera3DS2Service(
 
     override val version: String = VERSION
 
+    // Resolved lazily, so the service can be created before ProcessOut is configured.
+    private val logger: POLogger by lazy { ProcessOut.instance.logger }
+
     private data class Encryption(
         val publicKey: String,
         val publicKeyId: String?
@@ -86,7 +90,7 @@ class PONetcetera3DS2Service(
                 callback = callback
             )
         }
-        POLogger.info("Service is started: creating authentication request.")
+        logger.info("Service is started: creating authentication request.")
         val activity = delegate.activity() ?: return completeAuthenticationRequest(
             result = ProcessOutResult.Failure(
                 code = Generic(),
@@ -302,7 +306,7 @@ class PONetcetera3DS2Service(
         callback: (ProcessOutResult<PO3DS2AuthenticationRequest>) -> Unit
     ) {
         result.onFailure { failure ->
-            POLogger.info("Failed to create authentication request: %s", failure)
+            logger.info("Failed to create authentication request: %s", failure)
         }
         callback(result)
     }
@@ -315,7 +319,7 @@ class PONetcetera3DS2Service(
         challenge: PO3DS2Challenge,
         callback: (ProcessOutResult<Boolean>) -> Unit
     ) {
-        POLogger.info("Handling 3DS2 challenge.")
+        logger.info("Handling 3DS2 challenge.")
         val currentState = state.get()
         if (currentState !is Fingerprinted) {
             return completeChallenge(
@@ -392,7 +396,7 @@ class PONetcetera3DS2Service(
         override fun completed(event: CompletionEvent) {
             val isVerified = event.transactionStatus == "Y"
             if (!isVerified) {
-                POLogger.info("Failed 3DS2 challenge verification: %s", event.toString())
+                logger.info("Failed 3DS2 challenge verification: %s", event.toString())
             }
             completeChallenge(
                 result = ProcessOutResult.Success(value = isVerified),
@@ -446,7 +450,7 @@ class PONetcetera3DS2Service(
         callback: (ProcessOutResult<Boolean>) -> Unit
     ) {
         result.onFailure { failure ->
-            POLogger.info("Failed to handle 3DS2 challenge: %s", failure)
+            logger.info("Failed to handle 3DS2 challenge: %s", failure)
         }
         callback(result)
     }
@@ -457,7 +461,7 @@ class PONetcetera3DS2Service(
         redirect: PO3DSRedirect,
         callback: (ProcessOutResult<String>) -> Unit
     ) {
-        POLogger.info("Delegating 3DS redirect.")
+        logger.info("Delegating 3DS redirect.")
         delegate.handle(redirect, callback)
     }
 
@@ -478,6 +482,6 @@ class PONetcetera3DS2Service(
             }
         }
         state.set(Idle)
-        POLogger.info("Service is cleaned and idle.")
+        logger.info("Service is cleaned and idle.")
     }
 }
