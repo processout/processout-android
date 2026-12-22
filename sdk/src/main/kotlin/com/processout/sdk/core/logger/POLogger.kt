@@ -1,6 +1,5 @@
 package com.processout.sdk.core.logger
 
-import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.core.annotation.ProcessOutInternalApi
 import java.util.Calendar
 
@@ -92,50 +91,4 @@ class POLogger internal constructor(
 
     private val StackTraceElement.simpleClassName: String
         get() = className.substringAfterLast(".").substringBefore("$")
-
-    /**
-     * Temporary shim that forwards to [ProcessOut.logger].
-     * Logs are dropped when ProcessOut is not configured.
-     */
-    companion object {
-
-        private val logger: POLogger?
-            get() = ProcessOut.instanceOrNull?.logger
-
-        @Deprecated(message = "Use injected POLogger instance.")
-        fun debug(
-            message: String,
-            vararg args: Any?,
-            attributes: Map<String, String>? = null
-        ) {
-            logger?.debug(message, *args, attributes = attributes)
-        }
-
-        @Deprecated(message = "Use injected POLogger instance.")
-        fun info(
-            message: String,
-            vararg args: Any?,
-            attributes: Map<String, String>? = null
-        ) {
-            logger?.info(message, *args, attributes = attributes)
-        }
-
-        @Deprecated(message = "Use injected POLogger instance.")
-        fun warn(
-            message: String,
-            vararg args: Any?,
-            attributes: Map<String, String>? = null
-        ) {
-            logger?.warn(message, *args, attributes = attributes)
-        }
-
-        @Deprecated(message = "Use injected POLogger instance.")
-        fun error(
-            message: String,
-            vararg args: Any?,
-            attributes: Map<String, String>? = null
-        ) {
-            logger?.error(message, *args, attributes = attributes)
-        }
-    }
 }

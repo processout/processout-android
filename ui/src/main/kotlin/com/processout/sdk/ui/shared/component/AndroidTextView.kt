@@ -24,7 +24,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.TypefaceCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.widget.TextViewCompat
-import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.core.R
 import com.processout.sdk.ui.core.style.POTextStyle
 import com.processout.sdk.ui.core.style.POTextType
@@ -182,8 +181,8 @@ internal object AndroidTextView {
                     if (drawable != null) field.set(editor, drawable.tinted(color))
                 }
             }
-        } catch (e: Throwable) {
-            POLogger.info("Failed to set text select handle color. %s", e.message)
+        } catch (_: Throwable) {
+            // Keep default color when private fields are not accessible.
         }
     }
 
