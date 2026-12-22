@@ -21,6 +21,7 @@ import com.processout.sdk.api.service.POAlternativePaymentMethodsService
 import com.processout.sdk.api.service.POBrowserCapabilitiesService
 import com.processout.sdk.api.service.POCustomerTokensService
 import com.processout.sdk.api.service.POInvoicesService
+import com.processout.sdk.core.annotation.ProcessOutInternalApi
 import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.di.*
 import com.processout.sdk.ui.web.customtab.POCustomTabAuthorizationActivity
@@ -66,6 +67,12 @@ class ProcessOut private constructor(
         apiGraph.serviceGraph.browserCapabilitiesService
     }
 
+    /** @suppress */
+    @ProcessOutInternalApi
+    val logger: POLogger by lazy {
+        apiGraph.loggerGraph.logger
+    }
+
     /** Dispatchers that allows to handle events during various payment flows. */
     val dispatchers: POEventDispatchers by lazy { PODefaultEventDispatchers }
 
@@ -83,7 +90,7 @@ class ProcessOut private constructor(
      */
     @Deprecated(message = "Use alternative function.")
     fun processDeepLink(activity: Activity, uri: Uri?) {
-        POLogger.info("Processing deep link: %s", uri)
+        logger.info("Processing deep link: %s", uri)
         val componentActivity = activity as? ComponentActivity
         if (componentActivity != null && uri != null) {
             processDeepLink(hostActivity = componentActivity, uri)
@@ -96,7 +103,7 @@ class ProcessOut private constructor(
      * Processes an incoming deep/app link received by your app.
      */
     fun processDeepLink(hostActivity: ComponentActivity, uri: Uri) {
-        POLogger.info("Processing deep link: %s", uri)
+        logger.info("Processing deep link: %s", uri)
         hostActivity.lifecycleScope.launch {
             POEventDispatcher.instance.send(event = PODeepLinkReceivedEvent(uri))
         }
@@ -141,27 +148,48 @@ class ProcessOut private constructor(
         ) {
             if (isConfigured) {
                 if (!force) {
-                    POLogger.info("ProcessOut is already configured.")
+                    instance.logger.info("ProcessOut is already configured.")
                     return
                 }
-                with(instance.apiGraph) {
-                    contextGraph.configuration = configuration
-                    configureLogger(configuration, serviceGraph)
-                }
-                POLogger.info("Applied new ProcessOut configuration.")
+                instance.apiGraph.contextGraph.configuration = configuration
+                instance.logger.info("Applied new ProcessOut configuration.")
             } else {
                 val contextGraph = DefaultContextGraph(
                     configuration = configuration
                 )
+                val preferences = Preferences(contextGraph)
+                val localLoggerGraph = LocalLoggerGraph(
+                    contextGraph = contextGraph
+                )
+                // Telemetry has its own network stack that logs only locally,
+                // so failures to send telemetry are not sent to telemetry.
+                val telemetryNetworkGraph = DefaultNetworkGraph(
+                    contextGraph = contextGraph,
+                    preferences = preferences,
+                    logger = localLoggerGraph.logger,
+                    baseUrl = ApiConstants.BASE_URL,
+                    sdkVersion = VERSION
+                )
+                val telemetryGraph = DefaultTelemetryGraph(
+                    contextGraph = contextGraph,
+                    networkGraph = telemetryNetworkGraph,
+                    loggerGraph = localLoggerGraph
+                )
+                val loggerGraph = DefaultLoggerGraph(
+                    contextGraph = contextGraph,
+                    telemetryGraph = telemetryGraph
+                )
                 val networkGraph = DefaultNetworkGraph(
                     contextGraph = contextGraph,
-                    preferences = Preferences(contextGraph),
+                    preferences = preferences,
+                    logger = loggerGraph.logger,
                     baseUrl = ApiConstants.BASE_URL,
                     sdkVersion = VERSION
                 )
                 val repositoryGraph = DefaultRepositoryGraph(
                     contextGraph = contextGraph,
-                    networkGraph = networkGraph
+                    networkGraph = networkGraph,
+                    loggerGraph = loggerGraph
                 )
                 val serviceGraph = DefaultServiceGraph(
                     contextGraph = contextGraph,
@@ -171,6 +199,7 @@ class ProcessOut private constructor(
                 )
                 val apiGraph = ApiGraph(
                     contextGraph = contextGraph,
+                    loggerGraph = loggerGraph,
                     repositoryGraph = repositoryGraph,
                     serviceGraph = serviceGraph
                 )
@@ -178,21 +207,7 @@ class ProcessOut private constructor(
                 instance = lazy { ProcessOut(apiGraph) }.value
                 legacyInstance = lazy { ProcessOutLegacyAccessor.configure(contextGraph) }.value
 
-                configureLogger(configuration, serviceGraph)
-                POLogger.info("ProcessOut configuration is complete.")
-            }
-        }
-
-        private fun configureLogger(
-            configuration: ProcessOutConfiguration,
-            serviceGraph: ServiceGraph
-        ) {
-            POLogger.clear()
-            if (configuration.debug) {
-                POLogger.add(serviceGraph.systemLoggerService)
-            }
-            if (configuration.enableTelemetry) {
-                POLogger.add(serviceGraph.telemetryService)
+                instance.logger.info("ProcessOut configuration is complete.")
             }
         }
     }

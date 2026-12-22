@@ -13,6 +13,7 @@ import com.processout.sdk.api.model.response.napm.v2.*
 import com.processout.sdk.api.network.HeaderConstants.CLIENT_SECRET
 import com.processout.sdk.api.network.InvoicesApi
 import com.processout.sdk.core.*
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.di.ContextGraph
 import kotlinx.coroutines.launch
 import retrofit2.Response
@@ -20,8 +21,9 @@ import retrofit2.Response
 internal class DefaultInvoicesRepository(
     failureMapper: ApiFailureMapper,
     private val api: InvoicesApi,
-    private val contextGraph: ContextGraph
-) : BaseRepository(failureMapper, contextGraph.mainScope), InvoicesRepository {
+    private val contextGraph: ContextGraph,
+    logger: POLogger
+) : BaseRepository(failureMapper, contextGraph.mainScope, logger), InvoicesRepository {
 
     override suspend fun authorizeInvoice(
         request: POInvoiceAuthorizationRequest

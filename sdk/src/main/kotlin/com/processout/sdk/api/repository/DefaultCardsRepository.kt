@@ -7,14 +7,16 @@ import com.processout.sdk.api.model.response.POCard
 import com.processout.sdk.api.model.response.POCardIssuerInformation
 import com.processout.sdk.api.network.CardsApi
 import com.processout.sdk.core.ProcessOutCallback
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.core.map
 import com.processout.sdk.di.ContextGraph
 
 internal class DefaultCardsRepository(
     failureMapper: ApiFailureMapper,
     private val api: CardsApi,
-    private val contextGraph: ContextGraph
-) : BaseRepository(failureMapper, contextGraph.mainScope), POCardsRepository {
+    private val contextGraph: ContextGraph,
+    logger: POLogger
+) : BaseRepository(failureMapper, contextGraph.mainScope, logger), POCardsRepository {
 
     override suspend fun tokenize(
         request: POCardTokenizationRequest

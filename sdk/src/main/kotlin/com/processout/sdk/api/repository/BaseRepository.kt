@@ -10,6 +10,7 @@ import java.net.SocketTimeoutException
 internal abstract class BaseRepository(
     private val failureMapper: ApiFailureMapper,
     protected val repositoryScope: CoroutineScope,
+    protected val logger: POLogger,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
 
@@ -38,22 +39,22 @@ internal abstract class BaseRepository(
             when (e) {
                 is CancellationException -> {
                     val message = "Coroutine job is cancelled: $repositoryMethodName"
-                    POLogger.info("%s | %s", message, e)
+                    logger.info("%s | %s", message, e)
                     ensureActive()
                     ProcessOutResult.Failure(POFailure.Code.Cancelled, message, cause = e)
                 }
                 is SocketTimeoutException -> ProcessOutResult.Failure(
                     POFailure.Code.Timeout(),
                     "Request timed out: $repositoryMethodName", cause = e
-                ).also { POLogger.info("%s", it) }
+                ).also { logger.info("%s", it) }
                 is IOException -> ProcessOutResult.Failure(
                     POFailure.Code.NetworkUnreachable,
                     "Network is unreachable: $repositoryMethodName", cause = e
-                ).also { POLogger.info("%s", it) }
+                ).also { logger.info("%s", it) }
                 else -> ProcessOutResult.Failure(
                     POFailure.Code.Internal(),
                     "Unexpected exception during API call: $repositoryMethodName", cause = e
-                ).also { POLogger.error("%s", it) }
+                ).also { logger.error("%s", it) }
             }
         }
     }
@@ -63,7 +64,7 @@ internal abstract class BaseRepository(
         return ProcessOutResult.Failure(
             POFailure.Code.Internal(),
             "Response body is empty: ${code()} ${request.method} ${request.url}"
-        ).also { POLogger.error("%s", it) }
+        ).also { logger.error("%s", it) }
     }
 
     protected fun <T : Any> apiCallScoped(
