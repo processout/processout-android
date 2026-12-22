@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 internal class DefaultCustomerTokensService(
     private val scope: CoroutineScope,
     private val repository: CustomerTokensRepository,
-    private val customerActionsService: CustomerActionsService
+    private val customerActionsService: CustomerActionsService,
+    private val logger: POLogger
 ) : POCustomerTokensService {
 
     private val _assignCustomerTokenResult = MutableSharedFlow<ProcessOutResult<POCustomerToken>>()
@@ -53,7 +54,7 @@ internal class DefaultCustomerTokensService(
                             code = Internal(),
                             message = "Customer token is null."
                         )
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to assign customer token: %s", failure,
                             attributes = logAttributes
                         )
@@ -72,7 +73,7 @@ internal class DefaultCustomerTokensService(
                             threeDSService
                         )
                     }.onFailure { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to assign customer token: %s", failure,
                             attributes = logAttributes
                         )
@@ -80,7 +81,7 @@ internal class DefaultCustomerTokensService(
                         _assignCustomerTokenResult.emit(failure)
                     }
             }.onFailure { failure ->
-                POLogger.warn(
+                logger.warn(
                     message = "Failed to assign customer token: %s", failure,
                     attributes = logAttributes
                 )
@@ -111,7 +112,7 @@ internal class DefaultCustomerTokensService(
                             code = Internal(),
                             message = "Customer token is null."
                         )
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to assign customer token: %s", failure,
                             attributes = logAttributes
                         )
@@ -129,7 +130,7 @@ internal class DefaultCustomerTokensService(
                             callback
                         )
                     }.onFailure { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to assign customer token: %s", failure,
                             attributes = logAttributes
                         )
@@ -137,7 +138,7 @@ internal class DefaultCustomerTokensService(
                         callback(failure)
                     }
             }.onFailure { failure ->
-                POLogger.warn(
+                logger.warn(
                     message = "Failed to assign customer token: %s", failure,
                     attributes = logAttributes
                 )
@@ -169,7 +170,7 @@ internal class DefaultCustomerTokensService(
                                     code = Internal(),
                                     message = "Customer token is null."
                                 )
-                                POLogger.warn(
+                                logger.warn(
                                     message = "Failed to assign customer token: %s", failure,
                                     attributes = logAttributes
                                 )
@@ -186,7 +187,7 @@ internal class DefaultCustomerTokensService(
                                     )
                                 },
                                 onFailure = { failure ->
-                                    POLogger.warn(
+                                    logger.warn(
                                         message = "Failed to assign customer token: %s", failure,
                                         attributes = logAttributes
                                     )
@@ -196,7 +197,7 @@ internal class DefaultCustomerTokensService(
                             )
                     },
                     onFailure = { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to assign customer token: %s", failure,
                             attributes = logAttributes
                         )
@@ -211,7 +212,7 @@ internal class DefaultCustomerTokensService(
                     message = e.message,
                     cause = e
                 )
-                POLogger.info(
+                logger.info(
                     message = "Customer token assigning has been cancelled: %s", failure,
                     attributes = logAttributes
                 )

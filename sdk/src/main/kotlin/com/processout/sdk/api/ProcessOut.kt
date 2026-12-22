@@ -195,6 +195,7 @@ class ProcessOut private constructor(
                     contextGraph = contextGraph,
                     networkGraph = networkGraph,
                     repositoryGraph = repositoryGraph,
+                    loggerGraph = loggerGraph,
                     alternativePaymentMethodsBaseUrl = ApiConstants.CHECKOUT_URL
                 )
                 val apiGraph = ApiGraph(

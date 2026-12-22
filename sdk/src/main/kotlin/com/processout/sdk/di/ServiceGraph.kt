@@ -13,18 +13,20 @@ internal class DefaultServiceGraph(
     contextGraph: ContextGraph,
     networkGraph: NetworkGraph,
     repositoryGraph: RepositoryGraph,
+    loggerGraph: LoggerGraph,
     alternativePaymentMethodsBaseUrl: String
 ) : ServiceGraph {
 
     private val customerActionsService: CustomerActionsService by lazy {
-        DefaultCustomerActionsService(networkGraph.moshi)
+        DefaultCustomerActionsService(networkGraph.moshi, loggerGraph.logger)
     }
 
     override val invoicesService: POInvoicesService by lazy {
         DefaultInvoicesService(
             contextGraph.mainScope,
             repositoryGraph.invoicesRepository,
-            customerActionsService
+            customerActionsService,
+            loggerGraph.logger
         )
     }
 
@@ -32,12 +34,13 @@ internal class DefaultServiceGraph(
         DefaultCustomerTokensService(
             contextGraph.mainScope,
             repositoryGraph.customerTokensRepository,
-            customerActionsService
+            customerActionsService,
+            loggerGraph.logger
         )
     }
 
     override val alternativePaymentMethodsService: POAlternativePaymentMethodsService by lazy {
-        DefaultAlternativePaymentMethodsService(alternativePaymentMethodsBaseUrl, contextGraph)
+        DefaultAlternativePaymentMethodsService(alternativePaymentMethodsBaseUrl, contextGraph, loggerGraph.logger)
     }
 
     override val browserCapabilitiesService: POBrowserCapabilitiesService by lazy {

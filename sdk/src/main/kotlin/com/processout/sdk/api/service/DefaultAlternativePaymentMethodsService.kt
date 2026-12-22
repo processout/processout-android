@@ -14,7 +14,8 @@ import com.processout.sdk.di.ContextGraph
 
 internal class DefaultAlternativePaymentMethodsService(
     private val baseUrl: String,
-    private val contextGraph: ContextGraph
+    private val contextGraph: ContextGraph,
+    private val logger: POLogger
 ) : POAlternativePaymentMethodsService {
 
     override fun alternativePaymentMethodUri(request: POAlternativePaymentMethodRequest): ProcessOutResult<Uri> {
@@ -58,7 +59,7 @@ internal class DefaultAlternativePaymentMethodsService(
         }
         uri.getQueryParameter("token")?.let { gatewayToken ->
             if (gatewayToken.isEmpty()) {
-                POLogger.debug("Gateway 'token' is empty in the URI: %s", uri)
+                logger.debug("Gateway 'token' is empty in the URI: %s", uri)
             }
             val customerId = uri.getQueryParameter("customer_id")
             val tokenId = uri.getQueryParameter("token_id")
@@ -76,7 +77,7 @@ internal class DefaultAlternativePaymentMethodsService(
         uri.getQueryParameter("error_code")?.let { errorCode ->
             return ProcessOutResult.Failure(failureCode(errorCode))
         }
-        POLogger.warn("Neither the gateway 'token' nor 'error_code' is set in the URI: %s", uri)
+        logger.warn("Neither the gateway 'token' nor 'error_code' is set in the URI: %s", uri)
         return ProcessOutResult.Success(
             POAlternativePaymentMethodResponse(
                 gatewayToken = String(),
