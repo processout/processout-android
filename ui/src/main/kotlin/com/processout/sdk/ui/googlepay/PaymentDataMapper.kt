@@ -8,6 +8,7 @@ import com.squareup.moshi.Moshi
 import java.io.IOException
 
 internal class PaymentDataMapper(
+    private val logger: POLogger,
     moshi: Moshi = Moshi.Builder().build()
 ) {
 
@@ -19,7 +20,7 @@ internal class PaymentDataMapper(
         } catch (e: Exception) {
             when (e) {
                 is JsonDataException,
-                is IOException -> POLogger.error("Failed to parse Google Pay PaymentData json.")
+                is IOException -> logger.error("Failed to parse Google Pay PaymentData json.")
             }
             null
         }

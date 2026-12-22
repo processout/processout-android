@@ -60,7 +60,8 @@ internal class CardTokenizationInteractor(
     private val cardsRepository: POCardsRepository,
     private val cardSchemeProvider: CardSchemeProvider,
     private val addressSpecificationProvider: AddressSpecificationProvider,
-    val eventDispatcher: POEventDispatcher
+    val eventDispatcher: POEventDispatcher,
+    private val logger: POLogger
 ) : BaseInteractor() {
 
     private companion object {
@@ -101,7 +102,7 @@ internal class CardTokenizationInteractor(
         }
         _state.update { it.copy(started = true) }
         interactorScope.launch {
-            POLogger.info("Starting card tokenization.")
+            logger.info("Starting card tokenization.")
             dispatch(WillStart)
             handleCompletion()
             shouldContinueOnFailure()
@@ -110,7 +111,7 @@ internal class CardTokenizationInteractor(
             collectPreferredScheme()
             initAddressFields()
             dispatchState()
-            POLogger.info("Card tokenization is started: waiting for user input.")
+            logger.info("Card tokenization is started: waiting for user input.")
             dispatch(DidStart)
         }
     }
@@ -228,7 +229,7 @@ internal class CardTokenizationInteractor(
                 ActionId.CARD_SCANNER -> startCardScanner()
             }
             is CardScannerResult -> handle(event)
-            is Dismiss -> POLogger.info("Dismissed: %s", event.failure)
+            is Dismiss -> logger.info("Dismissed: %s", event.failure)
         }
     }
 
@@ -265,7 +266,7 @@ internal class CardTokenizationInteractor(
             )
         }
         if (isTextChanged) {
-            POLogger.debug(message = "Field is edited by the user: %s", id)
+            logger.debug(message = "Field is edited by the user: %s", id)
             dispatch(ParametersChanged)
             if (isSubmitAllowed()) {
                 _state.update {
@@ -315,7 +316,7 @@ internal class CardTokenizationInteractor(
     }
 
     private fun updateCardFields(card: POScannedCard) {
-        POLogger.debug("Updating card field values with the scanned card: $card.")
+        logger.debug("Updating card field values with the scanned card: $card.")
         updateFieldValue(
             id = CardFieldId.NUMBER,
             value = cardNumberInputFilter.filter(
@@ -417,7 +418,7 @@ internal class CardTokenizationInteractor(
     private suspend fun fetchIssuerInformation(iin: String) =
         cardsRepository.fetchIssuerInformation(iin)
             .onFailure {
-                POLogger.info(
+                logger.info(
                     message = "Failed to fetch issuer information: %s", it,
                     attributes = mapOf(POLogAttribute.IIN to iin)
                 )
@@ -438,7 +439,7 @@ internal class CardTokenizationInteractor(
             )
             latestEligibilityRequest = request
             eventDispatcher.send(request)
-            POLogger.info("Requested to evaluate card eligibility: [iin=%s] [issuerInformation=%s]", iin, issuerInformation)
+            logger.info("Requested to evaluate card eligibility: [iin=%s] [issuerInformation=%s]", iin, issuerInformation)
         }
     }
 
@@ -455,7 +456,7 @@ internal class CardTokenizationInteractor(
 
     private fun handleEligibility(eligibility: POCardTokenizationEligibility) {
         _state.update { it.copy(eligibility = eligibility) }
-        POLogger.info("Card eligibility: %s", eligibility)
+        logger.info("Card eligibility: %s", eligibility)
         if (eligibility is NotEligible) {
             val errorMessage = eligibility.failure?.localizedMessage
                 ?: app.getString(R.string.po_card_tokenization_error_eligibility)
@@ -516,7 +517,7 @@ internal class CardTokenizationInteractor(
             val request = CardTokenizationPreferredSchemeRequest(issuerInformation = issuerInformation)
             latestPreferredSchemeRequest = request
             eventDispatcher.send(request)
-            POLogger.info("Requested to choose preferred scheme by issuer information: %s", issuerInformation)
+            logger.info("Requested to choose preferred scheme by issuer information: %s", issuerInformation)
         }
     }
 
@@ -539,7 +540,7 @@ internal class CardTokenizationInteractor(
         val eligibleSchemes = _state.value.eligibleSchemes.mapNotNull { availableScheme(scheme = it) }
         val preferredScheme = availableScheme(scheme)?.let {
             if (it in eligibleSchemes) it else {
-                POLogger.warn("Preferred scheme is not eligible: %s", it.value)
+                logger.warn("Preferred scheme is not eligible: %s", it.value)
                 eligibleSchemes.firstOrNull()
             }
         }
@@ -552,7 +553,7 @@ internal class CardTokenizationInteractor(
                 )
             )
         }
-        POLogger.info("Preferred scheme updated: %s", preferredScheme?.value)
+        logger.info("Preferred scheme updated: %s", preferredScheme?.value)
     }
 
     private fun availableScheme(scheme: String?): POAvailableValue? =
@@ -709,7 +710,7 @@ internal class CardTokenizationInteractor(
             return
         }
         if (!isSubmitAllowed()) {
-            POLogger.debug("Ignored attempt to tokenize the card with invalid values.")
+            logger.debug("Ignored attempt to tokenize the card with invalid values.")
             return
         }
         _state.update {
@@ -809,7 +810,7 @@ internal class CardTokenizationInteractor(
     //region Tokenization
 
     private fun tokenize(request: POCardTokenizationRequest) {
-        POLogger.info(message = "Submitting card information.")
+        logger.info(message = "Submitting card information.")
         dispatch(WillTokenize)
         interactorScope.launch {
             cardsRepository.tokenize(request)
@@ -820,7 +821,7 @@ internal class CardTokenizationInteractor(
                             focusedFieldId = null
                         )
                     }
-                    POLogger.info(
+                    logger.info(
                         message = "Card tokenized successfully.",
                         attributes = mapOf(POLogAttribute.CARD_ID to card.id)
                     )
@@ -839,7 +840,7 @@ internal class CardTokenizationInteractor(
         )
         latestProcessingRequest = request
         eventDispatcher.send(request)
-        POLogger.info(
+        logger.info(
             message = "Requested to process tokenized card.",
             attributes = mapOf(POLogAttribute.CARD_ID to card.id)
         )
@@ -861,7 +862,7 @@ internal class CardTokenizationInteractor(
     }
 
     private fun complete(success: Success) {
-        POLogger.info(
+        logger.info(
             message = "Completed successfully.",
             attributes = mapOf(POLogAttribute.CARD_ID to success.card.id)
         )
@@ -874,7 +875,7 @@ internal class CardTokenizationInteractor(
             val request = CardTokenizationShouldContinueRequest(failure = failure)
             latestShouldContinueRequest = request
             eventDispatcher.send(request)
-            POLogger.info("Requested to decide whether the flow should continue or complete after the failure: %s", failure)
+            logger.info("Requested to decide whether the flow should continue or complete after the failure: %s", failure)
         }
     }
 
@@ -887,7 +888,7 @@ internal class CardTokenizationInteractor(
                 if (response.shouldContinue) {
                     handle(response.failure)
                 } else {
-                    POLogger.info("Completed after the failure: %s", response.failure)
+                    logger.info("Completed after the failure: %s", response.failure)
                     _completion.update { Failure(response.failure) }
                 }
             }
@@ -983,7 +984,7 @@ internal class CardTokenizationInteractor(
             )
         }
         updateAllFields(enabled = true)
-        POLogger.info(message = "Recovered after the failure: %s", failure)
+        logger.info(message = "Recovered after the failure: %s", failure)
     }
 
     private fun validatedField(field: Field, invalidFieldIds: Set<String>): Field =
@@ -1055,7 +1056,7 @@ internal class CardTokenizationInteractor(
                 ProcessOutResult.Failure(
                     code = Cancelled,
                     message = "Cancelled by the user with secondary cancel action."
-                ).also { POLogger.info("Cancelled: %s", it) }
+                ).also { logger.info("Cancelled: %s", it) }
             )
         }
     }
@@ -1065,7 +1066,7 @@ internal class CardTokenizationInteractor(
             _completion.collect {
                 if (it is Failure) {
                     cancelProcessing()
-                    POLogger.warn("%s", it.failure)
+                    logger.warn("%s", it.failure)
                 }
             }
         }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal class BarcodeBitmapProvider(
+    private val logger: POLogger,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
 
@@ -34,7 +35,7 @@ internal class BarcodeBitmapProvider(
             UNSUPPORTED -> return@withContext ProcessOutResult.Failure(
                 code = Internal(),
                 message = "Unsupported barcode type: ${barcode.rawType}"
-            ).also { POLogger.error("%s", it) }
+            ).also { logger.error("%s", it) }
         }
         bitmap(
             barcode = barcode,
@@ -66,6 +67,6 @@ internal class BarcodeBitmapProvider(
                 code = Internal(),
                 message = "Failed to generate barcode bitmap.",
                 cause = e
-            ).also { POLogger.error("%s", it) }
+            ).also { logger.error("%s", it) }
         }
 }

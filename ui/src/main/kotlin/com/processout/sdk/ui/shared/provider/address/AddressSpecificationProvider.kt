@@ -13,6 +13,7 @@ import java.io.IOException
 
 internal class AddressSpecificationProvider(
     private val app: Application,
+    private val logger: POLogger,
     private val moshi: Moshi = Moshi.Builder().add(AddressSpecificationAdapter()).build(),
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
@@ -58,8 +59,8 @@ internal class AddressSpecificationProvider(
                 } catch (e: Exception) {
                     when (e) {
                         is CancellationException -> ensureActive()
-                        is IOException -> POLogger.debug("Failed to open asset: %s", e)
-                        is JsonDataException -> POLogger.debug("Failed to parse json: %s", e)
+                        is IOException -> logger.debug("Failed to open asset: %s", e)
+                        is JsonDataException -> logger.debug("Failed to parse json: %s", e)
                     }
                     emptyMap()
                 }

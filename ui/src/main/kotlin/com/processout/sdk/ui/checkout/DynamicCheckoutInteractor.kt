@@ -83,6 +83,7 @@ internal class DynamicCheckoutInteractor(
     private val googlePayService: POGooglePayService,
     private val cardTokenization: CardTokenizationViewModel,
     private val nativeAlternativePayment: NativeAlternativePaymentViewModel,
+    private val logger: POLogger,
     private val eventDispatcher: POEventDispatcher = POEventDispatcher.instance,
     private var logAttributes: Map<String, String> = logAttributes(
         invoiceId = configuration.invoiceRequest.invoiceId
@@ -114,10 +115,10 @@ internal class DynamicCheckoutInteractor(
 
     init {
         interactorScope.launch {
-            POLogger.info("Starting.", attributes = logAttributes)
+            logger.info("Starting.", attributes = logAttributes)
             dispatch(WillStart)
             start()
-            POLogger.info("Started.", attributes = logAttributes)
+            logger.info("Started.", attributes = logAttributes)
             dispatch(DidStart)
         }
     }
@@ -148,7 +149,7 @@ internal class DynamicCheckoutInteractor(
         logAttributes = logAttributes(invoiceId = invoiceRequest.invoiceId)
         interactorScope.launch {
             start()
-            POLogger.info("Restarted with the new invoice.", attributes = logAttributes)
+            logger.info("Restarted with the new invoice.", attributes = logAttributes)
         }
     }
 
@@ -176,12 +177,12 @@ internal class DynamicCheckoutInteractor(
                             code = Generic(),
                             message = "Unsupported invoice state. Please create the new invoice and restart the dynamic checkout."
                         )
-                        POLogger.warn("%s", failure, attributes = logAttributes)
+                        logger.warn("%s", failure, attributes = logAttributes)
                         _completion.update { Failure(failure) }
                     }
                 }
             }.onFailure { failure ->
-                POLogger.warn("Failed to fetch the invoice: %s", failure, attributes = logAttributes)
+                logger.warn("Failed to fetch the invoice: %s", failure, attributes = logAttributes)
                 _completion.update { Failure(failure) }
             }
     }
@@ -193,7 +194,7 @@ internal class DynamicCheckoutInteractor(
                 code = Generic(),
                 message = "Missing payment methods configuration."
             )
-            POLogger.warn("%s", failure, attributes = logAttributes)
+            logger.warn("%s", failure, attributes = logAttributes)
             _completion.update { Failure(failure) }
             return
         }
@@ -451,7 +452,7 @@ internal class DynamicCheckoutInteractor(
             return
         }
         paymentMethod(event.id)?.let { paymentMethod ->
-            POLogger.info("Selected payment method: %s", paymentMethod.original)
+            logger.info("Selected payment method: %s", paymentMethod.original)
             dispatch(DidSelectPaymentMethod(paymentMethod = paymentMethod.original))
             resetPaymentMethods()
             _state.update {
@@ -477,7 +478,7 @@ internal class DynamicCheckoutInteractor(
         nativeAlternativePayment.reset()
         authorizeInvoiceJob?.cancel()
         authorizeInvoiceJob = null
-        POLogger.info("All payment methods has been reset.")
+        logger.info("All payment methods has been reset.")
     }
 
     private fun start(paymentMethod: PaymentMethod) {
@@ -611,7 +612,7 @@ internal class DynamicCheckoutInteractor(
     ): PaymentMethod = when (paymentMethod) {
         is AlternativePayment -> when (fieldId) {
             FieldId.SAVE_PAYMENT_METHOD -> {
-                POLogger.debug("Field is edited by the user: %s = %s", fieldId, value.text)
+                logger.debug("Field is edited by the user: %s = %s", fieldId, value.text)
                 paymentMethod.copy(
                     savePaymentMethodField = paymentMethod.savePaymentMethodField?.copy(value = value)
                 )
@@ -657,14 +658,14 @@ internal class DynamicCheckoutInteractor(
     }
 
     private fun onActionConfirmationRequested(event: ActionConfirmationRequested) {
-        POLogger.debug("Requested the user to confirm the action: %s", event.id)
+        logger.debug("Requested the user to confirm the action: %s", event.id)
         if (event.id == ActionId.CANCEL) {
             dispatch(DidRequestCancelConfirmation)
         }
     }
 
     private fun onDialogAction(event: DialogAction) {
-        POLogger.debug("Dialog action: %s", event)
+        logger.debug("Dialog action: %s", event)
         val paymentMethod = event.paymentMethodId?.let { paymentMethod(it) }
         when (paymentMethod) {
             is NativeAlternativePayment -> nativeAlternativePayment.onEvent(
@@ -678,7 +679,7 @@ internal class DynamicCheckoutInteractor(
     }
 
     private fun onSavedPaymentMethodsAction() {
-        POLogger.debug("Invoked saved payment methods.")
+        logger.debug("Invoked saved payment methods.")
         interactorScope.launch {
             eventDispatcher.send(
                 DynamicCheckoutSavedPaymentMethodsConfigurationRequest(
@@ -721,7 +722,7 @@ internal class DynamicCheckoutInteractor(
         }
         if (paymentMethod.isExpress()) {
             if (dispatchEvents) {
-                POLogger.info("Selected payment method: %s", paymentMethod.original)
+                logger.info("Selected payment method: %s", paymentMethod.original)
                 dispatch(DidSelectPaymentMethod(paymentMethod = paymentMethod.original))
             }
             resetPaymentMethods()
@@ -743,7 +744,7 @@ internal class DynamicCheckoutInteractor(
             )
             return
         }
-        POLogger.info("Submitting payment method: %s", paymentMethod.original)
+        logger.info("Submitting payment method: %s", paymentMethod.original)
         when (paymentMethod) {
             is GooglePay -> submitGooglePay(paymentMethod)
             is AlternativePayment -> submitAlternativePayment(paymentMethod)
@@ -882,7 +883,7 @@ internal class DynamicCheckoutInteractor(
         reason: PODynamicCheckoutInvoiceInvalidationReason,
         selectedPaymentMethod: PaymentMethod? = null
     ) {
-        POLogger.info("Invalidating invoice. Reason: %s", reason, attributes = logAttributes)
+        logger.info("Invalidating invoice. Reason: %s", reason, attributes = logAttributes)
         var errorMessage: String? = null
         if (reason is PODynamicCheckoutInvoiceInvalidationReason.Failure) {
             _state.value.processingPaymentMethod?.let { paymentMethod ->
@@ -918,7 +919,7 @@ internal class DynamicCheckoutInteractor(
             latestInvoiceRequest = request
             interactorScope.launch {
                 eventDispatcher.send(request)
-                POLogger.info("Requested to provide the new invoice.")
+                logger.info("Requested to provide the new invoice.")
             }
         }
     }
@@ -941,7 +942,7 @@ internal class DynamicCheckoutInteractor(
                             )
                         is PODynamicCheckoutInvoiceInvalidationReason.Failure -> reason.failure
                     }
-                    POLogger.warn(
+                    logger.warn(
                         message = "New invoice has not been provided. Invalidation failure: %s", failure,
                         attributes = logAttributes
                     )
@@ -994,7 +995,7 @@ internal class DynamicCheckoutInteractor(
         eventDispatcher.subscribeForResponse<DynamicCheckoutInvoiceAuthorizationResponse>(
             coroutineScope = interactorScope
         ) { response ->
-            POLogger.info("Authorizing the invoice.", attributes = logAttributes)
+            logger.info("Authorizing the invoice.", attributes = logAttributes)
             val threeDSService = PODefaultProxy3DSService()
             val job = interactorScope.launch {
                 val result = invoicesService.authorizeV2(
@@ -1055,7 +1056,7 @@ internal class DynamicCheckoutInteractor(
     }
 
     private fun handleSuccess() {
-        POLogger.info("Success: payment completed.", attributes = logAttributes)
+        logger.info("Success: payment completed.", attributes = logAttributes)
         dispatch(DidCompletePayment)
         interactorScope.launch {
             _sideEffects.send(DynamicCheckoutSideEffect.BeforeSuccess)
@@ -1103,7 +1104,7 @@ internal class DynamicCheckoutInteractor(
     private fun dispatch(event: PODynamicCheckoutEvent) {
         interactorScope.launch {
             eventDispatcher.send(event)
-            POLogger.debug("Event has been sent: %s", event)
+            logger.debug("Event has been sent: %s", event)
         }
     }
 
@@ -1233,7 +1234,7 @@ internal class DynamicCheckoutInteractor(
                                 permission = sideEffect.permission
                             )
                             _sideEffects.send(permissionRequest)
-                            POLogger.info("System permission requested: %s", permissionRequest)
+                            logger.info("System permission requested: %s", permissionRequest)
                         }
                     is NativeAlternativePaymentSideEffect.WebRedirect ->
                         activePaymentMethod()?.let { paymentMethod ->
@@ -1252,7 +1253,7 @@ internal class DynamicCheckoutInteractor(
     }
 
     private fun handlePermission(result: PermissionRequestResult) {
-        POLogger.info("System permission result: %s", result)
+        logger.info("System permission result: %s", result)
         when (paymentMethod(result.paymentMethodId)) {
             is NativeAlternativePayment -> nativeAlternativePayment.onEvent(
                 NativeAlternativePaymentEvent.PermissionRequestResult(
@@ -1265,7 +1266,7 @@ internal class DynamicCheckoutInteractor(
     }
 
     private fun handleCardScanner(result: CardScannerResult) {
-        result.card?.let { POLogger.debug("Scanned card: $it") }
+        result.card?.let { logger.debug("Scanned card: $it") }
         cardTokenization.onEvent(
             CardTokenizationEvent.CardScannerResult(result.card)
         )
@@ -1277,7 +1278,7 @@ internal class DynamicCheckoutInteractor(
                 paymentMethods = state.paymentMethods
                     .filterNot { it.id == tokenId })
         }
-        POLogger.debug("Deleted local customer token: %s", tokenId)
+        logger.debug("Deleted local customer token: %s", tokenId)
     }
 
     private fun cancel() {
@@ -1285,7 +1286,7 @@ internal class DynamicCheckoutInteractor(
             code = Cancelled,
             message = "Cancelled by the user with the cancel action."
         )
-        POLogger.info("Cancelled: %s", failure)
+        logger.info("Cancelled: %s", failure)
         _completion.update { Failure(failure) }
     }
 
@@ -1293,7 +1294,7 @@ internal class DynamicCheckoutInteractor(
         if (_state.value.delayedSuccess) {
             _completion.update { Success }
         } else {
-            POLogger.info("Dismissed: %s", event.failure)
+            logger.info("Dismissed: %s", event.failure)
             _completion.update { Failure(event.failure) }
         }
     }

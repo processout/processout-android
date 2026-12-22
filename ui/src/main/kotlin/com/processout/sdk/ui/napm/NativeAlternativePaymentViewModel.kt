@@ -59,8 +59,11 @@ internal class NativeAlternativePaymentViewModel private constructor(
                     configuration = configuration,
                     invoicesService = ProcessOut.instance.invoices,
                     customerTokensService = ProcessOut.instance.customerTokens,
-                    barcodeBitmapProvider = BarcodeBitmapProvider(),
-                    mediaStorageProvider = MediaStorageProvider(app)
+                    barcodeBitmapProvider = BarcodeBitmapProvider(
+                        logger = ProcessOut.instance.logger
+                    ),
+                    mediaStorageProvider = MediaStorageProvider(app),
+                    logger = ProcessOut.instance.logger
                 )
             ) as T
     }

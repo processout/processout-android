@@ -86,12 +86,14 @@ internal class NativeAlternativePaymentInteractor(
     private val customerTokensService: POCustomerTokensService,
     private val barcodeBitmapProvider: BarcodeBitmapProvider,
     private val mediaStorageProvider: MediaStorageProvider,
+    private val logger: POLogger,
     private val eventDispatcher: POEventDispatcher = POEventDispatcher.instance,
     private var capturePoller: NativeAlternativePaymentCapturePoller =
         NativeAlternativePaymentCapturePoller(
             configuration = configuration,
             invoicesService = invoicesService,
-            customerTokensService = customerTokensService
+            customerTokensService = customerTokensService,
+            logger = logger
         )
 ) : BaseInteractor(), DefaultLifecycleObserver {
 
@@ -120,7 +122,7 @@ internal class NativeAlternativePaymentInteractor(
             return
         }
         _state.update { Loading }
-        POLogger.info("Starting native alternative payment.")
+        logger.info("Starting native alternative payment.")
         dispatch(WillStart)
         dispatchFailure()
         collectDefaultValues()
@@ -136,7 +138,8 @@ internal class NativeAlternativePaymentInteractor(
         capturePoller = NativeAlternativePaymentCapturePoller(
             configuration = configuration,
             invoicesService = invoicesService,
-            customerTokensService = customerTokensService
+            customerTokensService = customerTokensService,
+            logger = logger
         )
         start()
     }
@@ -179,7 +182,7 @@ internal class NativeAlternativePaymentInteractor(
                     redirect = response.redirect
                 )
             }.onFailure { failure ->
-                POLogger.info("Failed to fetch authorization details: %s", failure)
+                logger.info("Failed to fetch authorization details: %s", failure)
                 _completion.update { Failure(failure) }
             }
     }
@@ -203,7 +206,7 @@ internal class NativeAlternativePaymentInteractor(
                     redirect = response.redirect
                 )
             }.onFailure { failure ->
-                POLogger.info("Failed to fetch tokenization details: %s", failure)
+                logger.info("Failed to fetch tokenization details: %s", failure)
                 _completion.update { Failure(failure) }
             }
     }
@@ -254,7 +257,7 @@ internal class NativeAlternativePaymentInteractor(
                     code = Internal(),
                     message = "Unsupported payment state."
                 )
-                POLogger.error(
+                logger.error(
                     message = "%s", failure,
                     attributes = configuration.logAttributes
                 )
@@ -370,7 +373,7 @@ internal class NativeAlternativePaymentInteractor(
                 code = Generic(genericCode = mobileHeadlessModeNotSupported),
                 message = "Headless mode is not supported: redirect parameters are missing in the response."
             )
-            POLogger.info(
+            logger.info(
                 message = "Unsupported operation: %s", failure,
                 attributes = configuration.logAttributes
             )
@@ -388,7 +391,7 @@ internal class NativeAlternativePaymentInteractor(
                 code = Internal(),
                 message = "Unknown redirect type: ${redirect.rawType}"
             )
-            POLogger.error(
+            logger.error(
                 message = "Unexpected response: %s", failure,
                 attributes = configuration.logAttributes
             )
@@ -406,7 +409,7 @@ internal class NativeAlternativePaymentInteractor(
                 code = Internal(),
                 message = "Unknown parameter type."
             )
-            POLogger.error(
+            logger.error(
                 message = "Unexpected response: %s", failure,
                 attributes = configuration.logAttributes
             )
@@ -455,7 +458,7 @@ internal class NativeAlternativePaymentInteractor(
     private fun startNextStep(stateValue: NextStepStateValue) {
         _state.update { NextStep(stateValue) }
         enableNextStepSecondaryAction()
-        POLogger.info("Started: waiting for payment parameters.")
+        logger.info("Started: waiting for payment parameters.")
         dispatch(DidStart)
         handleAutoRedirect()
     }
@@ -469,7 +472,7 @@ internal class NativeAlternativePaymentInteractor(
                 )
             )
         }
-        POLogger.info("Submitted: waiting for additional payment parameters.")
+        logger.info("Submitted: waiting for additional payment parameters.")
         dispatch(
             event = DidSubmitParameters(
                 parameters = latestWillSubmitParametersEvent?.parameters ?: emptyList(),
@@ -511,7 +514,7 @@ internal class NativeAlternativePaymentInteractor(
             )
             latestDefaultValuesRequest = request
             eventDispatcher.send(request)
-            POLogger.debug("Requested to provide default values for payment parameters: %s", request)
+            logger.debug("Requested to provide default values for payment parameters: %s", request)
         }
     }
 
@@ -521,7 +524,7 @@ internal class NativeAlternativePaymentInteractor(
         ) { response ->
             if (response.uuid == latestDefaultValuesRequest?.uuid) {
                 latestDefaultValuesRequest = null
-                POLogger.debug("Collected default values for payment parameters: %s", response)
+                logger.debug("Collected default values for payment parameters: %s", response)
                 _state.whenLoaded { stateValue ->
                     startNextStep(stateValue.updateFieldValues(response.defaultValues))
                 }
@@ -676,7 +679,7 @@ internal class NativeAlternativePaymentInteractor(
         if (isIgnoredRedirectResult) {
             if (_state.value is NextStep) {
                 // Nothing else advances the next step after the redirect, so payment may not progress.
-                POLogger.warn(
+                logger.warn(
                     message = "Ignored redirect result while waiting for next step: %s", failure,
                     attributes = configuration.logAttributes
                 )
@@ -709,7 +712,7 @@ internal class NativeAlternativePaymentInteractor(
                 ActionId.CONFIRM_SAVE_BARCODE_ERROR -> updateBarcodeState(isError = false)
             }
             is ActionConfirmationRequested -> {
-                POLogger.debug("Requested the user to confirm the action: %s", event.id)
+                logger.debug("Requested the user to confirm the action: %s", event.id)
                 if (event.id == ActionId.CANCEL) {
                     dispatch(DidRequestCancelConfirmation)
                 }
@@ -717,7 +720,7 @@ internal class NativeAlternativePaymentInteractor(
             is PermissionRequestResult -> handlePermission(event)
             is WebRedirectResult -> event.result.onFailure { handleWebRedirect(failure = it) }
             is Dismiss -> {
-                POLogger.info("Dismissed: %s", event.failure)
+                logger.info("Dismissed: %s", event.failure)
                 dispatch(DidFail(event.failure, paymentState))
             }
         }
@@ -736,7 +739,7 @@ internal class NativeAlternativePaymentInteractor(
             )
             _state.update { NextStep(updatedStateValue) }
             if (isTextChanged) {
-                POLogger.debug("Field is edited by the user: %s", id)
+                logger.debug("Field is edited by the user: %s", id)
                 updatedStateValue.fields.find { it.id == id }?.let {
                     dispatch(ParametersChanged(it.parameter))
                 }
@@ -786,7 +789,7 @@ internal class NativeAlternativePaymentInteractor(
                 )
                 return@whenNextStep
             }
-            POLogger.info("Will submit payment parameters.")
+            logger.info("Will submit payment parameters.")
             val willSubmitParametersEvent = WillSubmitParameters(parameters = stateValue.fields.map { it.parameter })
             latestWillSubmitParametersEvent = willSubmitParametersEvent
             dispatch(willSubmitParametersEvent)
@@ -850,7 +853,7 @@ internal class NativeAlternativePaymentInteractor(
                 code = Generic(),
                 message = "Return URL is missing in configuration during web redirect flow."
             )
-            POLogger.warn(
+            logger.warn(
                 message = "Failed web redirect: %s", failure,
                 attributes = configuration.logAttributes
             )
@@ -898,7 +901,8 @@ internal class NativeAlternativePaymentInteractor(
         }
         val didOpenUrl = app.openDeepLink(
             url = redirectUrl,
-            packageNames = deepLinkConfiguration?.packageNames
+            packageNames = deepLinkConfiguration?.packageNames,
+            logger = logger
         )
         val redirectConfirmation = if (stateValue.redirect?.data?.confirmationRequired == true)
             PONativeAlternativePaymentRedirectConfirmation(success = didOpenUrl) else null
@@ -1078,7 +1082,7 @@ internal class NativeAlternativePaymentInteractor(
         _state.whenNextStep { stateValue ->
             val invalidFields = failure.invalidFields
             if (invalidFields.isNullOrEmpty()) {
-                POLogger.info("Unrecoverable payment failure: %s", failure)
+                logger.info("Unrecoverable payment failure: %s", failure)
                 _completion.update { Failure(failure) }
                 return@whenNextStep
             }
@@ -1101,7 +1105,7 @@ internal class NativeAlternativePaymentInteractor(
                     )
                 )
             }
-            POLogger.info("Recovered after the failure: %s", failure)
+            logger.info("Recovered after the failure: %s", failure)
             dispatch(DidFailToSubmitParameters(failure))
         }
     }
@@ -1114,14 +1118,14 @@ internal class NativeAlternativePaymentInteractor(
         stateValue: NextStepStateValue,
         elements: List<Element>
     ) {
-        POLogger.info("All payment parameters has been submitted.")
+        logger.info("All payment parameters has been submitted.")
         dispatch(
             event = DidSubmitParameters(
                 parameters = latestWillSubmitParametersEvent?.parameters ?: emptyList(),
                 additionalParametersExpected = false
             )
         )
-        POLogger.info("Waiting for payment confirmation.")
+        logger.info("Waiting for payment confirmation.")
         dispatch(WillWaitForPaymentConfirmation)
         val pendingStateValue = stateValue.toPendingStateValue(
             uuid = UUID.randomUUID().toString(),
@@ -1154,7 +1158,7 @@ internal class NativeAlternativePaymentInteractor(
     )
 
     private fun confirmPayment() {
-        POLogger.info("User confirmed that required external action is complete.")
+        logger.info("User confirmed that required external action is complete.")
         dispatch(DidConfirmPayment)
         capture()
     }
@@ -1189,7 +1193,7 @@ internal class NativeAlternativePaymentInteractor(
 
     override fun onStart(owner: LifecycleOwner) {
         if (isCapturePolling) {
-            POLogger.debug("App returned to foreground: resetting capture polling backoff.")
+            logger.debug("App returned to foreground: resetting capture polling backoff.")
             capturePoller.resetBackoff()
         }
     }
@@ -1224,7 +1228,7 @@ internal class NativeAlternativePaymentInteractor(
     }
 
     private fun handleSuccess(stateValue: PendingStateValue) {
-        POLogger.info("Success: payment completed.")
+        logger.info("Success: payment completed.")
         dispatch(DidCompletePayment)
         val successConfiguration = configuration.success
         if (successConfiguration == null ||
@@ -1449,7 +1453,7 @@ internal class NativeAlternativePaymentInteractor(
     private fun dispatch(event: PONativeAlternativePaymentEvent) {
         interactorScope.launch {
             eventDispatcher.send(event)
-            POLogger.debug("Event has been sent: %s", event)
+            logger.debug("Event has been sent: %s", event)
         }
     }
 
@@ -1457,7 +1461,7 @@ internal class NativeAlternativePaymentInteractor(
         interactorScope.launch {
             _completion.collect {
                 if (it is Failure) {
-                    POLogger.warn(
+                    logger.warn(
                         message = "%s", it.failure,
                         attributes = configuration.logAttributes
                     )
@@ -1475,7 +1479,7 @@ internal class NativeAlternativePaymentInteractor(
                 ProcessOutResult.Failure(
                     code = Cancelled,
                     message = "Cancelled by the user with secondary cancel action."
-                ).also { POLogger.info("Cancelled: %s", it) }
+                ).also { logger.info("Cancelled: %s", it) }
             )
         }
     }

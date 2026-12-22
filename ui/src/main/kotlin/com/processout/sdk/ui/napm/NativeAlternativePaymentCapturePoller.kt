@@ -30,6 +30,7 @@ internal class NativeAlternativePaymentCapturePoller(
     private val configuration: PONativeAlternativePaymentConfiguration,
     private val invoicesService: POInvoicesService,
     private val customerTokensService: POCustomerTokensService,
+    private val logger: POLogger,
     private val retryStrategy: PORetryStrategy = Exponential(
         maxRetries = Int.MAX_VALUE,
         seedDelay = 150,
@@ -56,7 +57,7 @@ internal class NativeAlternativePaymentCapturePoller(
         }
         while (true) {
             val result = call()
-            POLogger.debug("Attempted to capture the payment.")
+            logger.debug("Attempted to capture the payment.")
             if (!isRetryable(result)) {
                 return result
             }
@@ -70,7 +71,7 @@ internal class NativeAlternativePaymentCapturePoller(
                 onTimeout(timeMillis = waitTime) {}
                 backoffResetSignal.onReceive {
                     backoffIterator = retryStrategy.newBackoffIterator()
-                    POLogger.debug("Capture polling backoff has been reset.")
+                    logger.debug("Capture polling backoff has been reset.")
                 }
             }
         }
