@@ -10,6 +10,9 @@ class POLogger internal constructor(
     private val destinations: List<LoggerDestination>
 ) {
 
+    /** Creates a logger without destinations that doesn't log anything. */
+    constructor() : this(destinations = emptyList())
+
     private val loggerPackageName = POLogger::class.java.`package`?.name
 
     fun debug(
@@ -97,7 +100,7 @@ class POLogger internal constructor(
     companion object {
 
         private val logger: POLogger?
-            get() = if (ProcessOut.isConfigured) ProcessOut.instance.logger else null
+            get() = ProcessOut.instanceOrNull?.logger
 
         @Deprecated(message = "Use injected POLogger instance.")
         fun debug(

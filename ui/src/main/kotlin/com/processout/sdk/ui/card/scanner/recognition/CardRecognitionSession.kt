@@ -31,6 +31,7 @@ internal class CardRecognitionSession(
     private val expirationDetector: CardAttributeDetector<POScannedCard.Expiration>,
     private val cardholderNameDetector: CardAttributeDetector<String>,
     private val shouldScanExpiredCard: Boolean,
+    private val logger: POLogger,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) : Closeable {
 
@@ -95,7 +96,7 @@ internal class CardRecognitionSession(
             .installModules(request)
             .addOnSuccessListener {
                 if (it.areModulesAlreadyInstalled()) {
-                    POLogger.info("Text recognition module is already installed.")
+                    logger.info("Text recognition module is already installed.")
                     _isReady.update { true }
                 }
             }.addOnFailureListener {
@@ -114,7 +115,7 @@ internal class CardRecognitionSession(
                     )
                 )
             }
-        POLogger.info("Requested to install text recognition module.")
+        logger.info("Requested to install text recognition module.")
     }
 
     private val moduleInstallStatusListener = object : InstallStatusListener {
@@ -124,7 +125,7 @@ internal class CardRecognitionSession(
             }
             when (status.installState) {
                 STATE_COMPLETED -> {
-                    POLogger.info("Text recognition module has been installed successfully.")
+                    logger.info("Text recognition module has been installed successfully.")
                     _isReady.update { true }
                 }
                 STATE_FAILED -> send(
@@ -238,7 +239,7 @@ internal class CardRecognitionSession(
 
     private fun send(failure: ProcessOutResult.Failure) {
         scope.launch {
-            POLogger.info("Failure: %s", failure)
+            logger.info("Failure: %s", failure)
             _result.send(failure)
         }
     }

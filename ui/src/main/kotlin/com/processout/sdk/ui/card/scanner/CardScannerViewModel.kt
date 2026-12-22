@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.processout.sdk.R
+import com.processout.sdk.api.ProcessOut
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.card.scanner.POCardScannerConfiguration.CancelButton
 import com.processout.sdk.ui.card.scanner.recognition.CardExpirationDetector
 import com.processout.sdk.ui.card.scanner.recognition.CardNumberDetector
@@ -27,8 +29,9 @@ internal class CardScannerViewModel(
         private val configuration: POCardScannerConfiguration
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            CardScannerViewModel(
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val logger = ProcessOut.instanceOrNull?.logger ?: POLogger()
+            return CardScannerViewModel(
                 app = app,
                 configuration = configuration,
                 interactor = CardScannerInteractor(
@@ -37,10 +40,13 @@ internal class CardScannerViewModel(
                         numberDetector = CardNumberDetector(),
                         expirationDetector = CardExpirationDetector(),
                         cardholderNameDetector = CardholderNameDetector(),
-                        shouldScanExpiredCard = configuration.shouldScanExpiredCard
-                    )
+                        shouldScanExpiredCard = configuration.shouldScanExpiredCard,
+                        logger = logger
+                    ),
+                    logger = logger
                 )
             ) as T
+        }
     }
 
     val completion = interactor.completion

@@ -1,9 +1,9 @@
 package com.processout.sdk.ui.web
 
 import android.net.Uri
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.core.ProcessOutActivityResult
 import com.processout.sdk.core.ProcessOutResult
-import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.core.onFailure
 import com.processout.sdk.core.onSuccess
 
@@ -14,7 +14,7 @@ internal object WebAuthorizationActivityResultDispatcher :
 
     override fun dispatch(result: ProcessOutActivityResult<Uri>) {
         if (!isCached()) {
-            POLogger.warn("App process was killed during web authorization.")
+            ProcessOut.instanceOrNull?.logger?.warn("App process was killed during web authorization.")
             return
         }
         result

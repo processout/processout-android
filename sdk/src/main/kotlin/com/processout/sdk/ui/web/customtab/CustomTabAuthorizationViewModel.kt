@@ -15,16 +15,18 @@ import java.util.concurrent.TimeUnit
 
 internal class CustomTabAuthorizationViewModel private constructor(
     private val savedState: SavedStateHandle,
-    private val configuration: POCustomTabConfiguration
+    private val configuration: POCustomTabConfiguration,
+    private val logger: POLogger
 ) : ViewModel() {
 
     internal class Factory(
         owner: SavedStateRegistryOwner,
-        private val configuration: POCustomTabConfiguration
+        private val configuration: POCustomTabConfiguration,
+        private val logger: POLogger
     ) : AbstractSavedStateViewModelFactory(owner, defaultArgs = null) {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(key: String, modelClass: Class<T>, handle: SavedStateHandle): T =
-            CustomTabAuthorizationViewModel(handle, configuration) as T
+            CustomTabAuthorizationViewModel(handle, configuration, logger) as T
     }
 
     companion object {
@@ -63,7 +65,7 @@ internal class CustomTabAuthorizationViewModel private constructor(
         }
         val returnUri = intent.data
         if (returnUri != null) {
-            POLogger.info("Custom Chrome Tabs has been redirected to return URI: %s", returnUri)
+            logger.info("Custom Chrome Tabs has been redirected to return URI: %s", returnUri)
             timeoutHandler.removeCallbacks(cancellationRunnable)
             savedState[KEY_SAVED_STATE] = Success(returnUri)
             return
@@ -85,7 +87,7 @@ internal class CustomTabAuthorizationViewModel private constructor(
 
     fun onLaunched() {
         savedState[KEY_SAVED_STATE] = Launched
-        POLogger.info("Custom Chrome Tabs has launched URL: %s", configuration.uri)
+        logger.info("Custom Chrome Tabs has launched URL: %s", configuration.uri)
     }
 
     override fun onCleared() {

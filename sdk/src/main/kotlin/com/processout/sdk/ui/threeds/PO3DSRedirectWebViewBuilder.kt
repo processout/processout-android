@@ -7,6 +7,7 @@ import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.model.threeds.PO3DSRedirect
 import com.processout.sdk.api.network.ApiConstants
 import com.processout.sdk.core.ProcessOutResult
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.web.WebAuthorizationDelegate
 import com.processout.sdk.ui.web.webview.POWebViewConfiguration
 import com.processout.sdk.ui.web.webview.ProcessOutWebView
@@ -34,7 +35,8 @@ class PO3DSRedirectWebViewBuilder(
             returnUris = listOf(Uri.parse(ApiConstants.CHECKOUT_RETURN_URL)),
             sdkVersion = ProcessOut.VERSION,
             timeoutSeconds = redirect?.timeoutSeconds
-        )
+        ),
+        ProcessOut.instanceOrNull?.logger ?: POLogger()
     ) { result ->
         when (result) {
             is ProcessOutResult.Success -> delegate?.complete(uri = result.value)

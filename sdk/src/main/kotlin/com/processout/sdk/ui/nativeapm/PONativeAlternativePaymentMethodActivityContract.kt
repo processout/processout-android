@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import com.processout.sdk.BuildConfig
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.core.POFailure.Code.Generic
 import com.processout.sdk.core.POFailure.GenericCode
-import com.processout.sdk.core.logger.POLogger
 
 class PONativeAlternativePaymentMethodActivityContract : ActivityResultContract
 <PONativeAlternativePaymentMethodConfiguration, PONativeAlternativePaymentMethodResult>() {
@@ -32,6 +32,6 @@ class PONativeAlternativePaymentMethodActivityContract : ActivityResultContract
             ?: PONativeAlternativePaymentMethodResult.Failure(
                 code = Generic(GenericCode.mobileAppProcessKilled),
                 message = "App process was killed."
-            ).also { POLogger.warn("%s", it) }
+            ).also { ProcessOut.instanceOrNull?.logger?.warn("%s", it) }
     }
 }

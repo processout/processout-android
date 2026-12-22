@@ -6,10 +6,10 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContract
 import com.processout.sdk.BuildConfig
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.core.POFailure
 import com.processout.sdk.core.ProcessOutActivityResult
 import com.processout.sdk.core.annotation.ProcessOutInternalApi
-import com.processout.sdk.core.logger.POLogger
 
 /** @suppress */
 @ProcessOutInternalApi
@@ -44,6 +44,6 @@ class POCustomTabAuthorizationActivityContract(
             ?: ProcessOutActivityResult.Failure(
                 code = POFailure.Code.Internal(),
                 message = "Activity result was not provided."
-            ).also { POLogger.error("%s", it) }
+            ).also { ProcessOut.instanceOrNull?.logger?.error("%s", it) }
     }
 }

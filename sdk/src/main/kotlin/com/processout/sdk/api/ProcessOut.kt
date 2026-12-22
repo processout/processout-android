@@ -134,6 +134,11 @@ class ProcessOut private constructor(
         val isConfigured: Boolean
             get() = ::instance.isInitialized
 
+        /** @suppress */
+        @ProcessOutInternalApi
+        val instanceOrNull: ProcessOut?
+            get() = if (isConfigured) instance else null
+
         /**
          * Configures singleton instances accessible by [ProcessOut.instance] and [ProcessOut.legacyInstance].
          *

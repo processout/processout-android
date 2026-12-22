@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 internal class ProcessOutWebView(
     context: Context,
     private val configuration: POWebViewConfiguration,
+    private val logger: POLogger,
     private val callback: (ProcessOutResult<Uri>) -> Unit
 ) : WebView(context) {
 
@@ -47,7 +48,7 @@ internal class ProcessOutWebView(
         with(configuration) {
             uri?.let {
                 loadUrl(it.toString())
-                POLogger.info("WebView has loaded URL: %s", it)
+                logger.info("WebView has loaded URL: %s", it)
             }
             timeoutSeconds?.let {
                 timeoutHandler.postDelayed(
@@ -142,13 +143,13 @@ internal class ProcessOutWebView(
     }
 
     private fun complete(uri: Uri) {
-        POLogger.info("WebView has been redirected to return URL: %s", uri)
+        logger.info("WebView has been redirected to return URL: %s", uri)
         timeoutHandler.removeCallbacksAndMessages(null)
         callback(ProcessOutResult.Success(uri))
     }
 
     private fun complete(failure: ProcessOutResult.Failure) {
-        POLogger.info("WebView failure: %s", failure)
+        logger.info("WebView failure: %s", failure)
         timeoutHandler.removeCallbacksAndMessages(null)
         callback(failure)
     }
