@@ -554,20 +554,25 @@ internal class NativeAlternativePaymentInteractor(
                             )
                         )
                     }
-                    is Value.PhoneNumber -> when (field.parameter) {
-                        is Parameter.PhoneNumber -> field.copy(
-                            value = FieldValue.PhoneNumber(
-                                regionCode = TextFieldValue(
-                                    text = if (field.parameter.dialingCodes.any { it.regionCode == value.regionCode })
-                                        value.regionCode else String()
-                                ),
-                                number = TextFieldValue(
-                                    text = value.number,
-                                    selection = TextRange(value.number.length)
+                    is Value.PhoneNumber -> {
+                        value.parseFailure?.let {
+                            logger.debug("Failed to parse international phone number: %s", it)
+                        }
+                        when (field.parameter) {
+                            is Parameter.PhoneNumber -> field.copy(
+                                value = FieldValue.PhoneNumber(
+                                    regionCode = TextFieldValue(
+                                        text = if (field.parameter.dialingCodes.any { it.regionCode == value.regionCode })
+                                            value.regionCode else String()
+                                    ),
+                                    number = TextFieldValue(
+                                        text = value.number,
+                                        selection = TextRange(value.number.length)
+                                    )
                                 )
                             )
-                        )
-                        else -> field
+                            else -> field
+                        }
                     }
                 }
             } ?: field

@@ -4,7 +4,6 @@ package com.processout.sdk.ui.napm.delegate.v2
 
 import com.google.i18n.phonenumbers.NumberParseException
 import com.google.i18n.phonenumbers.PhoneNumberUtil
-import com.processout.sdk.core.logger.POLogger
 
 /**
  * Native alternative payment parameter value.
@@ -52,11 +51,11 @@ data class PONativeAlternativePaymentParameterValue internal constructor(
                     )
                 )
             } catch (e: NumberParseException) {
-                POLogger.debug("Failed to parse international phone number [%s]: %s", internationalNumber, e)
                 PONativeAlternativePaymentParameterValue(
                     Value.PhoneNumber(
                         regionCode = String(),
-                        number = String()
+                        number = String(),
+                        parseFailure = e.toString()
                     )
                 )
             }
@@ -69,7 +68,9 @@ data class PONativeAlternativePaymentParameterValue internal constructor(
 
         data class PhoneNumber(
             val regionCode: kotlin.String,
-            val number: kotlin.String
+            val number: kotlin.String,
+            /** Failure to parse international phone number. */
+            val parseFailure: kotlin.String? = null
         ) : Value()
     }
 }
