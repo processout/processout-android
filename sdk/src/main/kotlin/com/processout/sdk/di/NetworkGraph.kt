@@ -34,6 +34,7 @@ internal interface NetworkGraph {
 internal class DefaultNetworkGraph(
     contextGraph: ContextGraph,
     preferences: Preferences,
+    logger: POLogger,
     baseUrl: String,
     sdkVersion: String
 ) : NetworkGraph {
@@ -47,9 +48,7 @@ internal class DefaultNetworkGraph(
             .addInterceptor(UserAgentInterceptor(contextGraph, preferences, sdkVersion))
             .addInterceptor(RetryInterceptor())
             .addInterceptor(HttpLoggingInterceptor { message ->
-                if (contextGraph.configuration.debug) {
-                    POLogger.debug(message)
-                }
+                logger.debug(message)
             }.apply { level = HttpLoggingInterceptor.Level.BODY })
             .build()
     }

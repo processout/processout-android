@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.processout.sdk.R
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.dispatcher.POEventDispatcher
 import com.processout.sdk.api.model.event.PODeepLinkReceivedEvent
 import com.processout.sdk.api.service.POBrowserCapabilitiesService.Companion.CHROME_PACKAGE
@@ -51,9 +52,10 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
 
     private val resultDispatcher: ActivityResultDispatcher<Uri> = WebAuthorizationActivityResultDispatcher
     private lateinit var configuration: POCustomTabConfiguration
+    private val logger = ProcessOut.instanceOrNull?.logger ?: POLogger()
 
     private val viewModel: CustomTabAuthorizationViewModel by viewModels {
-        CustomTabAuthorizationViewModel.Factory(this, configuration)
+        CustomTabAuthorizationViewModel.Factory(this, configuration, logger)
     }
 
     @Suppress("DEPRECATION")
@@ -65,7 +67,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
         }
 
         if (intent.getBooleanExtra(EXTRA_FORCE_FINISH, false)) {
-            POLogger.info("Activity is started to clear the back stack and finished immediately before it's created.")
+            logger.info("Activity is started to clear the back stack and finished immediately before it's created.")
             finish()
             return
         }
@@ -74,7 +76,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
             ?.let { configuration = it }
 
         if (!::configuration.isInitialized) {
-            POLogger.info(
+            logger.info(
                 message = "Configuration is not provided. Activity is finished immediately before it's created. " +
                         "Possibly started from the redirect activity by a deep link."
             )
@@ -157,7 +159,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
 
     private fun finishWithActivityResult(result: ProcessOutActivityResult<Uri>) {
         if (!isFinishing) {
-            result.onFailure { POLogger.info("Custom Chrome Tabs failure: %s", it) }
+            result.onFailure { logger.info("Custom Chrome Tabs failure: %s", it) }
             when (configuration.resultApi) {
                 Android -> when (result) {
                     is ProcessOutActivityResult.Success -> setActivityResult(RESULT_OK, result)

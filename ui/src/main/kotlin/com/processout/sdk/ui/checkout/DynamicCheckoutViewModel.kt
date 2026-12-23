@@ -58,10 +58,12 @@ internal class DynamicCheckoutViewModel private constructor(
                         application = app,
                         walletOptions = WalletOptions.Builder()
                             .setEnvironment(configuration.googlePay.environment.value)
-                            .build()
+                            .build(),
+                        logger = ProcessOut.instance.logger
                     ),
                     cardTokenization = cardTokenization,
-                    nativeAlternativePayment = nativeAlternativePayment
+                    nativeAlternativePayment = nativeAlternativePayment,
+                    logger = ProcessOut.instance.logger
                 )
             ) as T
     }

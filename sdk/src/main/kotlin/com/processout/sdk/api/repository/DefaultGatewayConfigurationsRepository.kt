@@ -7,14 +7,16 @@ import com.processout.sdk.api.model.response.POAllGatewayConfigurations
 import com.processout.sdk.api.model.response.POGatewayConfiguration
 import com.processout.sdk.api.network.GatewayConfigurationsApi
 import com.processout.sdk.core.ProcessOutCallback
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.core.map
 import kotlinx.coroutines.CoroutineScope
 
 internal class DefaultGatewayConfigurationsRepository(
     failureMapper: ApiFailureMapper,
     repositoryScope: CoroutineScope,
+    logger: POLogger,
     private val api: GatewayConfigurationsApi
-) : BaseRepository(failureMapper, repositoryScope), POGatewayConfigurationsRepository {
+) : BaseRepository(failureMapper, repositoryScope, logger), POGatewayConfigurationsRepository {
 
     override suspend fun fetch(
         request: POAllGatewayConfigurationsRequest

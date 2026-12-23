@@ -57,7 +57,8 @@ class POGooglePayCardTokenizationLauncher private constructor(
             ),
             service = PODefaultGooglePayService(
                 application = from.requireActivity().application,
-                walletOptions = walletOptions
+                walletOptions = walletOptions,
+                logger = ProcessOut.instance.logger
             )
         )
 
@@ -77,7 +78,8 @@ class POGooglePayCardTokenizationLauncher private constructor(
             ),
             service = PODefaultGooglePayService(
                 application = from.application,
-                walletOptions = walletOptions
+                walletOptions = walletOptions,
+                logger = ProcessOut.instance.logger
             )
         )
     }
@@ -105,7 +107,8 @@ class POGooglePayCardTokenizationLauncher private constructor(
         private val scope: CoroutineScope,
         private val callback: (ProcessOutResult<POGooglePayCardTokenizationData>) -> Unit,
         private val cards: POCardsRepository = ProcessOut.instance.cards,
-        private val mapper: PaymentDataMapper = PaymentDataMapper()
+        private val logger: POLogger = ProcessOut.instance.logger,
+        private val mapper: PaymentDataMapper = PaymentDataMapper(logger)
     ) : ActivityResultCallback<ApiTaskResult<PaymentData>> {
 
         override fun onActivityResult(result: ApiTaskResult<PaymentData>) {
@@ -145,7 +148,7 @@ class POGooglePayCardTokenizationLauncher private constructor(
                             message = "Google Pay API returned an error: [statusCode=${result.status.statusCode}] [statusMessage=${result.status.statusMessage}]."
                         )
                     }
-                launcherResult.onFailure { POLogger.info("%s", it) }
+                launcherResult.onFailure { logger.info("%s", it) }
                 callback(launcherResult)
             }
         }

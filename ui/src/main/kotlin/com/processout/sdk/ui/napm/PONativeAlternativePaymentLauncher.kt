@@ -14,11 +14,11 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.processout.sdk.R
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.dispatcher.POEventDispatcher
 import com.processout.sdk.api.model.response.POAlternativePaymentMethodResponse
 import com.processout.sdk.core.*
 import com.processout.sdk.core.POFailure.GenericCode.mobileHeadlessModeNotSupported
-import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.apm.POAlternativePaymentMethodCustomTabLauncher
 import com.processout.sdk.ui.napm.NativeAlternativePaymentCompletion.Failure
 import com.processout.sdk.ui.napm.NativeAlternativePaymentCompletion.Success
@@ -348,7 +348,7 @@ class PONativeAlternativePaymentLauncher private constructor(
      */
     fun launch(configuration: PONativeAlternativePaymentConfiguration) {
         if (configuration.redirect?.enableHeadlessMode == true) {
-            POLogger.info("Starting native alternative payment in headless mode.")
+            ProcessOut.instance.logger.info("Starting native alternative payment in headless mode.")
             viewModel.start(configuration)
         } else {
             launcher.launch(

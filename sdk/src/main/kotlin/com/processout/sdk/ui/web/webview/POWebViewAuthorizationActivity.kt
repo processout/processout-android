@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.processout.sdk.R
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.core.POFailure
 import com.processout.sdk.core.ProcessOutActivityResult
 import com.processout.sdk.core.logger.POLogger
@@ -27,12 +28,13 @@ class POWebViewAuthorizationActivity : AppCompatActivity() {
 
     private val resultDispatcher: ActivityResultDispatcher<Uri> = WebAuthorizationActivityResultDispatcher
     private lateinit var configuration: POWebViewConfiguration
+    private val logger = ProcessOut.instanceOrNull?.logger ?: POLogger()
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra(EXTRA_FORCE_FINISH, false)) {
-            POLogger.info("Activity is started to clear the back stack and finished immediately before it's created.")
+            logger.info("Activity is started to clear the back stack and finished immediately before it's created.")
             finish()
             return
         }
@@ -41,13 +43,13 @@ class POWebViewAuthorizationActivity : AppCompatActivity() {
             ?.let { configuration = it }
 
         if (!::configuration.isInitialized) {
-            POLogger.info("Configuration is not provided. Activity is finished immediately before it's created.")
+            logger.info("Configuration is not provided. Activity is finished immediately before it's created.")
             finish()
             return
         }
 
         dispatchBackPressed()
-        setContentView(ProcessOutWebView(this, configuration) {
+        setContentView(ProcessOutWebView(this, configuration, logger) {
             finishWithActivityResult(it.toActivityResult())
         })
     }
@@ -59,7 +61,7 @@ class POWebViewAuthorizationActivity : AppCompatActivity() {
                 ProcessOutActivityResult.Failure(
                     code = POFailure.Code.Cancelled,
                     message = "Cancelled by the user with cancel action."
-                ).also { POLogger.info("%s", it) }
+                ).also { logger.info("%s", it) }
             )
         }
     }
@@ -70,7 +72,7 @@ class POWebViewAuthorizationActivity : AppCompatActivity() {
                 ProcessOutActivityResult.Failure(
                     code = POFailure.Code.Cancelled,
                     message = "Cancelled by the user with back press or gesture."
-                ).also { POLogger.info("%s", it) }
+                ).also { logger.info("%s", it) }
             )
         }
     }

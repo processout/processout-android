@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 internal class DefaultInvoicesService(
     private val scope: CoroutineScope,
     private val repository: InvoicesRepository,
-    private val customerActionsService: CustomerActionsService
+    private val customerActionsService: CustomerActionsService,
+    private val logger: POLogger
 ) : POInvoicesService {
 
     private val _authorizeInvoiceResult = MutableSharedFlow<ProcessOutResult<String>>()
@@ -54,7 +55,7 @@ internal class DefaultInvoicesService(
                             threeDSService
                         )
                     }.onFailure { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
                         )
@@ -62,7 +63,7 @@ internal class DefaultInvoicesService(
                         _authorizeInvoiceResult.emit(failure)
                     }
             }.onFailure { failure ->
-                POLogger.warn(
+                logger.warn(
                     message = "Failed to authorize invoice: %s", failure,
                     attributes = logAttributes
                 )
@@ -96,7 +97,7 @@ internal class DefaultInvoicesService(
                             callback
                         )
                     }.onFailure { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
                         )
@@ -104,7 +105,7 @@ internal class DefaultInvoicesService(
                         callback(failure)
                     }
             }.onFailure { failure ->
-                POLogger.warn(
+                logger.warn(
                     message = "Failed to authorize invoice: %s", failure,
                     attributes = logAttributes
                 )
@@ -139,7 +140,7 @@ internal class DefaultInvoicesService(
                                     )
                                 },
                                 onFailure = { failure ->
-                                    POLogger.warn(
+                                    logger.warn(
                                         message = "Failed to authorize invoice: %s", failure,
                                         attributes = logAttributes
                                     )
@@ -149,7 +150,7 @@ internal class DefaultInvoicesService(
                             )
                     },
                     onFailure = { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
                         )
@@ -164,7 +165,7 @@ internal class DefaultInvoicesService(
                     message = e.message,
                     cause = e
                 )
-                POLogger.info(
+                logger.info(
                     message = "Invoice authorization has been cancelled: %s", failure,
                     attributes = logAttributes
                 )
@@ -205,7 +206,7 @@ internal class DefaultInvoicesService(
                                     )
                                 },
                                 onFailure = { failure ->
-                                    POLogger.warn(
+                                    logger.warn(
                                         message = "Failed to authorize invoice: %s", failure,
                                         attributes = logAttributes
                                     )
@@ -215,7 +216,7 @@ internal class DefaultInvoicesService(
                             )
                     },
                     onFailure = { failure ->
-                        POLogger.warn(
+                        logger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
                         )
@@ -230,7 +231,7 @@ internal class DefaultInvoicesService(
                     message = e.message,
                     cause = e
                 )
-                POLogger.info(
+                logger.info(
                     message = "Invoice authorization has been cancelled: %s", failure,
                     attributes = logAttributes
                 )

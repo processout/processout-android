@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal class CardScannerInteractor(
-    private val cardRecognitionSession: CardRecognitionSession
+    private val cardRecognitionSession: CardRecognitionSession,
+    private val logger: POLogger
 ) : BaseInteractor() {
 
     private companion object {
@@ -38,7 +39,7 @@ internal class CardScannerInteractor(
     val sideEffects = _sideEffects.receiveAsFlow()
 
     init {
-        POLogger.info("Starting card scanner.")
+        logger.info("Starting card scanner.")
         collectSessionState()
         collectRecognizedCards()
     }
@@ -67,7 +68,7 @@ internal class CardScannerInteractor(
             is CameraPermissionResult -> handle(event)
             is ImageAnalysis -> cardRecognitionSession.recognize(event.imageProxy)
             is TorchToggle -> {
-                POLogger.debug("Torch toggle: ${event.isEnabled}.")
+                logger.debug("Torch toggle: ${event.isEnabled}.")
                 _state.update { it.copy(isTorchEnabled = event.isEnabled) }
             }
             is Cancel -> cancel(
@@ -76,14 +77,14 @@ internal class CardScannerInteractor(
                     message = "Cancelled by the user with the cancel action."
                 )
             )
-            is Dismiss -> POLogger.info("Dismissed: %s", event.failure)
+            is Dismiss -> logger.info("Dismissed: %s", event.failure)
         }
     }
 
     private fun handle(event: CameraPermissionResult) {
         _state.update { it.copy(isCameraPermissionGranted = event.isGranted) }
         if (event.isGranted) {
-            POLogger.info("Started: camera permission is granted.")
+            logger.info("Started: camera permission is granted.")
         } else {
             cancel(
                 ProcessOutResult.Failure(
@@ -112,7 +113,7 @@ internal class CardScannerInteractor(
     }
 
     private fun cancel(failure: ProcessOutResult.Failure) {
-        POLogger.info("Cancelled: %s", failure)
+        logger.info("Cancelled: %s", failure)
         _completion.update { Failure(failure) }
     }
 

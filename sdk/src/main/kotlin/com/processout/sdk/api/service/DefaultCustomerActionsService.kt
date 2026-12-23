@@ -20,7 +20,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 internal class DefaultCustomerActionsService(
-    private val moshi: Moshi
+    private val moshi: Moshi,
+    private val logger: POLogger
 ) : CustomerActionsService {
 
     private companion object {
@@ -36,7 +37,7 @@ internal class DefaultCustomerActionsService(
         customerAction: CustomerAction,
         threeDSService: PO3DSService
     ): ProcessOutResult<String> {
-        POLogger.info("Handling customer action type: %s", customerAction.rawType)
+        logger.info("Handling customer action type: %s", customerAction.rawType)
         return when (customerAction.type()) {
             FINGERPRINT_MOBILE -> fingerprintMobile(
                 encodedConfiguration = customerAction.value,
@@ -59,7 +60,7 @@ internal class DefaultCustomerActionsService(
                     code = Internal(),
                     message = "Unsupported 3DS customer action type: ${customerAction.rawType}"
                 )
-                POLogger.error("%s", failure)
+                logger.error("%s", failure)
                 failure
             }
         }
@@ -80,7 +81,7 @@ internal class DefaultCustomerActionsService(
                                 val gatewayToken = encode(gatewayRequest)
                                 continuation.resume(ProcessOutResult.Success(gatewayToken))
                             }.onFailure { failure ->
-                                POLogger.warn("Failed to create authentication request: %s", failure)
+                                logger.warn("Failed to create authentication request: %s", failure)
                                 continuation.resume(failure)
                             }
                         }
@@ -91,7 +92,7 @@ internal class DefaultCustomerActionsService(
                     message = "Failed to decode configuration: ${e.message}",
                     cause = e
                 )
-                POLogger.error("%s", failure)
+                logger.error("%s", failure)
                 continuation.resume(failure)
             }
         }
@@ -114,7 +115,7 @@ internal class DefaultCustomerActionsService(
                                 val gatewayToken = encode(GatewayRequest(body = body))
                                 continuation.resume(ProcessOutResult.Success(gatewayToken))
                             }.onFailure { failure ->
-                                POLogger.warn("Failed to handle challenge: %s", failure)
+                                logger.warn("Failed to handle challenge: %s", failure)
                                 continuation.resume(failure)
                             }
                         }
@@ -125,7 +126,7 @@ internal class DefaultCustomerActionsService(
                     message = "Failed to decode challenge: ${e.message}",
                     cause = e
                 )
-                POLogger.error("%s", failure)
+                logger.error("%s", failure)
                 continuation.resume(failure)
             }
         }
@@ -153,7 +154,7 @@ internal class DefaultCustomerActionsService(
                                 val gatewayToken = encode(gatewayRequest)
                                 continuation.resume(ProcessOutResult.Success(gatewayToken))
                             } else {
-                                POLogger.warn("Failed to handle URL fingerprint: %s", result)
+                                logger.warn("Failed to handle URL fingerprint: %s", result)
                                 continuation.resume(result)
                             }
                     }
@@ -168,7 +169,7 @@ internal class DefaultCustomerActionsService(
                     message = message,
                     cause = e
                 )
-                POLogger.error("%s", failure)
+                logger.error("%s", failure)
                 continuation.resume(failure)
             }
         }
@@ -190,7 +191,7 @@ internal class DefaultCustomerActionsService(
                     message = "Failed to parse redirect URL: $url",
                     cause = e
                 )
-                POLogger.error("%s", failure)
+                logger.error("%s", failure)
                 continuation.resume(failure)
             }
         }

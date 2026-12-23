@@ -42,6 +42,7 @@ internal class SavedPaymentMethodsInteractor(
     private val configuration: POSavedPaymentMethodsConfiguration,
     private val invoicesService: POInvoicesService,
     private val customerTokensService: POCustomerTokensService,
+    private val logger: POLogger,
     private val eventDispatcher: POEventDispatcher = POEventDispatcher.instance,
     private var logAttributes: Map<String, String> = logAttributes(
         invoiceId = configuration.invoiceRequest.invoiceId
@@ -61,11 +62,11 @@ internal class SavedPaymentMethodsInteractor(
 
     init {
         interactorScope.launch {
-            POLogger.info("Starting saved payment methods.")
+            logger.info("Starting saved payment methods.")
             dispatch(WillStart)
             dispatchFailure()
             fetchPaymentMethods()
-            POLogger.info("Started saved payment methods.")
+            logger.info("Started saved payment methods.")
             dispatch(DidStart)
         }
     }
@@ -93,7 +94,7 @@ internal class SavedPaymentMethodsInteractor(
                     )
                 }
             }.onFailure { failure ->
-                POLogger.warn("Failed to fetch the invoice: %s", failure, attributes = logAttributes)
+                logger.warn("Failed to fetch the invoice: %s", failure, attributes = logAttributes)
                 _completion.update { Failure(failure) }
             }
     }
@@ -161,7 +162,7 @@ internal class SavedPaymentMethodsInteractor(
                 ActionId.CANCEL -> cancel()
             }
             is Dismiss -> {
-                POLogger.info("Dismissed: %s", event.failure)
+                logger.info("Dismissed: %s", event.failure)
                 dispatch(DidFail(event.failure))
             }
         }
@@ -192,7 +193,7 @@ internal class SavedPaymentMethodsInteractor(
                             .filterNot { it.customerTokenId == customerTokenId }
                     )
                 }
-                POLogger.info("Deleted the customer token.", attributes = logAttributes)
+                logger.info("Deleted the customer token.", attributes = logAttributes)
                 dispatch(
                     DidDeleteCustomerToken(
                         customerId = customerId,
@@ -200,7 +201,7 @@ internal class SavedPaymentMethodsInteractor(
                     )
                 )
             }.onFailure { failure ->
-                POLogger.warn("Failed to delete the customer token: %s", failure, attributes = logAttributes)
+                logger.warn("Failed to delete the customer token: %s", failure, attributes = logAttributes)
                 update(
                     customerTokenId = customerTokenId,
                     processing = false,
@@ -233,7 +234,7 @@ internal class SavedPaymentMethodsInteractor(
                 ProcessOutResult.Failure(
                     code = Cancelled,
                     message = "Cancelled by the user with cancel action."
-                ).also { POLogger.info("Cancelled: %s", it) }
+                ).also { logger.info("Cancelled: %s", it) }
             )
         }
     }

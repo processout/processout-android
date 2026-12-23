@@ -17,7 +17,8 @@ import org.json.JSONObject
 @ProcessOutInternalApi
 class PODefaultGooglePayService(
     application: Application,
-    walletOptions: WalletOptions
+    walletOptions: WalletOptions,
+    private val logger: POLogger
 ) : POGooglePayService {
 
     private val client = Wallet.getPaymentsClient(application, walletOptions)
@@ -27,7 +28,7 @@ class PODefaultGooglePayService(
             val request = IsReadyToPayRequest.fromJson(isReadyToPayRequestJson.toString())
             client.isReadyToPay(request).await()
         } catch (e: ApiException) {
-            POLogger.warn("Google Pay API exception when checking readiness: %s", e)
+            logger.warn("Google Pay API exception when checking readiness: %s", e)
             false
         }
 

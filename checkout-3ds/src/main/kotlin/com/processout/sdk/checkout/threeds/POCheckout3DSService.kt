@@ -16,6 +16,7 @@ import com.checkout.threeds.standalone.models.AuthenticationRequestParameters
 import com.checkout.threeds.standalone.models.ConfigParameters
 import com.checkout.threeds.standalone.models.DirectoryServerData
 import com.checkout.threeds.standalone.models.StandaloneResult
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.model.threeds.PO3DS2AuthenticationRequest
 import com.processout.sdk.api.model.threeds.PO3DS2Challenge
 import com.processout.sdk.api.model.threeds.PO3DS2Configuration
@@ -55,13 +56,17 @@ class POCheckout3DSService private constructor(
 
     override val version: String = VERSION
 
+    // Resolved on each access, so the service works before ProcessOut is configured.
+    private val logger: POLogger
+        get() = ProcessOut.instanceOrNull?.logger ?: POLogger()
+
     private var state: Checkout3DSServiceState = Idle
 
     override fun authenticationRequest(
         configuration: PO3DS2Configuration,
         callback: (ProcessOutResult<PO3DS2AuthenticationRequest>) -> Unit
     ) {
-        POLogger.info("Will create authentication request.")
+        logger.info("Will create authentication request.")
         delegate.willCreateAuthenticationRequest(configuration)
         if (state !is Idle) {
             completeAuthenticationRequest(
@@ -97,7 +102,7 @@ class POCheckout3DSService private constructor(
         val warnings = serviceContext.threeDS2Service.getWarnings().toSet()
         delegate.shouldContinue(warnings) { shouldContinue ->
             if (!shouldContinue) {
-                POLogger.info("Cancelling with the given warnings: %s", warnings)
+                logger.info("Cancelling with the given warnings: %s", warnings)
                 setIdleState(serviceContext)
                 completeAuthenticationRequest(
                     ProcessOutResult.Failure(POFailure.Code.Cancelled),
@@ -126,15 +131,15 @@ class POCheckout3DSService private constructor(
         callback: (ProcessOutResult<PO3DS2AuthenticationRequest>) -> Unit
     ) {
         when (result) {
-            is ProcessOutResult.Success -> POLogger.info("Authentication request successfully created.")
-            is ProcessOutResult.Failure -> POLogger.info("Failed to create authentication request: %s", result)
+            is ProcessOutResult.Success -> logger.info("Authentication request successfully created.")
+            is ProcessOutResult.Failure -> logger.info("Failed to create authentication request: %s", result)
         }
         delegate.didCreateAuthenticationRequest(result)
         callback(result)
     }
 
     override fun handle(challenge: PO3DS2Challenge, callback: (ProcessOutResult<Boolean>) -> Unit) {
-        POLogger.info("Will handle challenge.")
+        logger.info("Will handle challenge.")
         delegate.willHandle(challenge)
         if (state !is Fingerprinted) {
             failChallenge(
@@ -169,7 +174,7 @@ class POCheckout3DSService private constructor(
         transactionStatus: String,
         callback: (ProcessOutResult<Boolean>) -> Unit
     ) {
-        POLogger.info("Challenge successfully completed. Transaction status: %s", transactionStatus)
+        logger.info("Challenge successfully completed. Transaction status: %s", transactionStatus)
         val success = ProcessOutResult.Success(transactionStatus.uppercase() == "Y")
         delegate.didHandle3DS2Challenge(success)
         callback(success)
@@ -179,13 +184,13 @@ class POCheckout3DSService private constructor(
         failure: ProcessOutResult.Failure,
         callback: (ProcessOutResult<Boolean>) -> Unit
     ) {
-        POLogger.info("Failed to handle challenge: %s", failure)
+        logger.info("Failed to handle challenge: %s", failure)
         delegate.didHandle3DS2Challenge(failure)
         callback(failure)
     }
 
     override fun handle(redirect: PO3DSRedirect, callback: (ProcessOutResult<String>) -> Unit) {
-        POLogger.info("Delegating handling of 3DS redirect.")
+        logger.info("Delegating handling of 3DS redirect.")
         delegate.handle(redirect, callback)
     }
 
@@ -193,7 +198,7 @@ class POCheckout3DSService private constructor(
         when (val currentState = state) {
             is Fingerprinted -> setIdleState(currentState.serviceContext)
             else -> {
-                POLogger.debug("Cleanup is ignored as service is idle or processing and will be cleaned after that.")
+                logger.debug("Cleanup is ignored as service is idle or processing and will be cleaned after that.")
             }
         }
     }
@@ -204,7 +209,27 @@ class POCheckout3DSService private constructor(
             threeDS2Service.cleanup()
         }
         state = Idle
-        POLogger.info("Service is cleaned and idle.")
+        logger.info("Service is cleaned and idle.")
+    }
+
+    private fun AuthenticationError.toFailure(): ProcessOutResult.Failure {
+        logger.debug("Raw authentication error: %s", this)
+        val code = when (errorType) {
+            AuthenticationProcessError -> when (errorCode) {
+                AuthenticationProcessErrorCodes.E1002_Challenge_cancelled -> POFailure.Code.Cancelled
+                AuthenticationProcessErrorCodes.E1003_Challenge_timeout -> POFailure.Code.Timeout()
+                else -> POFailure.Code.Generic()
+            }
+            ConnectivityError -> when (errorCode) {
+                ConnectivityErrorCode.E2001_connection_failed -> POFailure.Code.NetworkUnreachable
+                ConnectivityErrorCode.E2002_connection_timeout -> POFailure.Code.Timeout()
+                else -> POFailure.Code.Generic()
+            }
+            ThreeDS1ProtocolError,
+            ThreeDS2ProtocolError,
+            InternalError -> POFailure.Code.Generic()
+        }
+        return ProcessOutResult.Failure(code, message = errorCode)
     }
 }
 
@@ -247,23 +272,3 @@ private fun PO3DS2Challenge.toChallengeParameters() =
         acsRefNumber = acsReferenceNumber,
         acsSignedContent = acsSignedContent
     )
-
-private fun AuthenticationError.toFailure(): ProcessOutResult.Failure {
-    POLogger.debug("Raw authentication error: %s", this)
-    val code = when (errorType) {
-        AuthenticationProcessError -> when (errorCode) {
-            AuthenticationProcessErrorCodes.E1002_Challenge_cancelled -> POFailure.Code.Cancelled
-            AuthenticationProcessErrorCodes.E1003_Challenge_timeout -> POFailure.Code.Timeout()
-            else -> POFailure.Code.Generic()
-        }
-        ConnectivityError -> when (errorCode) {
-            ConnectivityErrorCode.E2001_connection_failed -> POFailure.Code.NetworkUnreachable
-            ConnectivityErrorCode.E2002_connection_timeout -> POFailure.Code.Timeout()
-            else -> POFailure.Code.Generic()
-        }
-        ThreeDS1ProtocolError,
-        ThreeDS2ProtocolError,
-        InternalError -> POFailure.Code.Generic()
-    }
-    return ProcessOutResult.Failure(code, message = errorCode)
-}

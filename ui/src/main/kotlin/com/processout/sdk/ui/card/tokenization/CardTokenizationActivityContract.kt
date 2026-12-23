@@ -3,11 +3,11 @@ package com.processout.sdk.ui.card.tokenization
 import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
+import com.processout.sdk.api.ProcessOut
 import com.processout.sdk.api.model.response.POCard
 import com.processout.sdk.core.POFailure.Code.Generic
 import com.processout.sdk.core.POFailure.GenericCode
 import com.processout.sdk.core.ProcessOutActivityResult
-import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.BuildConfig
 
 internal class CardTokenizationActivityContract : ActivityResultContract
@@ -34,6 +34,6 @@ internal class CardTokenizationActivityContract : ActivityResultContract
             ?: ProcessOutActivityResult.Failure(
                 code = Generic(GenericCode.mobileAppProcessKilled),
                 message = "App process was killed."
-            ).also { POLogger.warn("%s", it) }
+            ).also { ProcessOut.instanceOrNull?.logger?.warn("%s", it) }
     }
 }

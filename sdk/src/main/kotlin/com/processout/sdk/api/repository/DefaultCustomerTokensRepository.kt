@@ -14,14 +14,16 @@ import com.processout.sdk.api.model.response.napm.v2.PONativeAlternativePaymentT
 import com.processout.sdk.api.network.CustomerTokensApi
 import com.processout.sdk.core.POFailure
 import com.processout.sdk.core.ProcessOutResult
+import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.core.map
 import com.processout.sdk.di.ContextGraph
 
 internal class DefaultCustomerTokensRepository(
     failureMapper: ApiFailureMapper,
     private val api: CustomerTokensApi,
-    private val contextGraph: ContextGraph
-) : BaseRepository(failureMapper, contextGraph.mainScope), CustomerTokensRepository {
+    private val contextGraph: ContextGraph,
+    logger: POLogger
+) : BaseRepository(failureMapper, contextGraph.mainScope, logger), CustomerTokensRepository {
 
     override suspend fun assignCustomerToken(
         request: POAssignCustomerTokenRequest

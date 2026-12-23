@@ -16,7 +16,8 @@ internal fun Application.currentAppLocale(): Locale =
 
 internal fun Application.openDeepLink(
     url: String,
-    packageName: String? = null
+    packageName: String? = null,
+    logger: POLogger
 ): Boolean {
     try {
         val intent = Intent(Intent.ACTION_VIEW, url.toUri())
@@ -25,23 +26,24 @@ internal fun Application.openDeepLink(
         startActivity(intent)
         return true
     } catch (e: ActivityNotFoundException) {
-        POLogger.warn("Failed to open deep link [%s] for package [%s] with exception: %s", url, packageName, e)
+        logger.warn("Failed to open deep link [%s] for package [%s] with exception: %s", url, packageName, e)
         return false
     }
 }
 
 internal fun Application.openDeepLink(
     url: String,
-    packageNames: Set<String>?
+    packageNames: Set<String>?,
+    logger: POLogger
 ): Boolean {
     if (packageNames.isNullOrEmpty()) {
         if (url.toUri().isWeb) {
-            POLogger.warn("Refused to open app link [%s] without a package, to prevent opening in an external browser.", url)
+            logger.warn("Refused to open app link [%s] without a package, to prevent opening in an external browser.", url)
             return false
         }
-        return openDeepLink(url)
+        return openDeepLink(url, logger = logger)
     }
     return packageNames.any { packageName ->
-        openDeepLink(url, packageName)
+        openDeepLink(url, packageName, logger)
     }
 }

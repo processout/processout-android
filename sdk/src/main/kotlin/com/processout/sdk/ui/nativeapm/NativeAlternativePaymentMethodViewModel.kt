@@ -59,6 +59,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
     private val invoicesService: POInvoicesService,
     private val eventDispatcher: PODefaultNativeAlternativePaymentMethodEventDispatcher,
     private val captureRetryStrategy: PORetryStrategy,
+    private val logger: POLogger,
     val options: Options,
     val logAttributes: Map<String, String>
 ) : ViewModel() {
@@ -85,6 +86,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                         maxDelay = 90 * 1000,
                         factor = 1.45
                     ),
+                    logger = logger,
                     options = options.validate(),
                     logAttributes = mapOf(
                         POLogAttribute.INVOICE_ID to invoiceId,
@@ -113,7 +115,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
     private val defaultValuesRequests = mutableSetOf<PONativeAlternativePaymentMethodDefaultValuesRequest>()
 
     init {
-        POLogger.info("Starting native alternative payment.", attributes = logAttributes)
+        logger.info("Starting native alternative payment.", attributes = logAttributes)
         dispatch(WillStart)
         dispatchFailure()
         collectDefaultValues()
@@ -137,7 +139,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                     )
                 }
                 is ProcessOutResult.Failure -> {
-                    POLogger.info("Failed to fetch transaction details: %s", result)
+                    logger.info("Failed to fetch transaction details: %s", result)
                     _uiState.value = Failure(result)
                 }
             }
@@ -158,7 +160,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
             CAPTURED -> handleCaptured(uiModel)
             FAILED -> _uiState.value = Failure(
                 ProcessOutResult.Failure(Generic(), "Payment has failed.")
-                    .also { POLogger.info("%s", it, attributes = logAttributes) }
+                    .also { logger.info("%s", it, attributes = logAttributes) }
             )
         }
     }
@@ -172,7 +174,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
             _uiState.value = Failure(
                 ProcessOutResult.Failure(
                     Internal(), "Customer input parameters is missing in response."
-                ).also { POLogger.error("%s", it, attributes = logAttributes) }
+                ).also { logger.error("%s", it, attributes = logAttributes) }
             )
             return
         }
@@ -204,7 +206,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
             _uiState.value = Failure(
                 ProcessOutResult.Failure(
                     Internal(), "Unknown input field type: ${it.rawType}"
-                ).also { failure -> POLogger.error("%s", failure, attributes = logAttributes) }
+                ).also { failure -> logger.error("%s", failure, attributes = logAttributes) }
             )
             return true
         }
@@ -216,7 +218,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         uiModel.secondaryAction?.let {
             scheduleSecondaryActionEnabling(it) { enableSecondaryAction() }
         }
-        POLogger.info("Started. Waiting for payment parameters.")
+        logger.info("Started. Waiting for payment parameters.")
         dispatch(DidStart)
     }
 
@@ -224,7 +226,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         _uiState.value = UserInput(
             uiModel.copy(isSubmitting = false)
         )
-        POLogger.info("Submitted. Waiting for additional payment parameters.")
+        logger.info("Submitted. Waiting for additional payment parameters.")
         dispatch(DidSubmitParameters(additionalParametersExpected = true))
     }
 
@@ -235,7 +237,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                     gatewayConfigurationId, invoiceId, parameters
                 ).also {
                     defaultValuesRequests.add(it)
-                    POLogger.debug("Waiting for default values for payment parameters: %s", it)
+                    logger.debug("Waiting for default values for payment parameters: %s", it)
                 }
             )
         }
@@ -245,7 +247,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         viewModelScope.launch {
             eventDispatcher.defaultValuesResponse.collect { response ->
                 if (defaultValuesRequests.removeAll { it.uuid == response.uuid }) {
-                    POLogger.debug("Collected default values for payment parameters: %s", response)
+                    logger.debug("Collected default values for payment parameters: %s", response)
                     when (val uiState = _uiState.value) {
                         is Loaded -> startUserInput(
                             uiState.uiModel.withDefaultValues(response.defaultValues)
@@ -296,7 +298,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                     )
                 )
             }
-            POLogger.debug("Payment parameters updated: %s", updatedInputParameters)
+            logger.debug("Payment parameters updated: %s", updatedInputParameters)
         }
     }
 
@@ -312,7 +314,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
 
     fun submitPayment() {
         _uiState.value.doWhenUserInput { uiModel ->
-            POLogger.info("Will submit payment parameters.")
+            logger.info("Will submit payment parameters.")
             dispatch(
                 WillSubmitParameters(
                     parameters = uiModel.inputParameters.map { it.parameter },
@@ -410,7 +412,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         coroutineScope: CoroutineScope
     ) {
         _uiState.value = Submitted(uiModel.copy(isSubmitting = false))
-        POLogger.info("All payment parameters has been submitted.")
+        logger.info("All payment parameters has been submitted.")
         dispatch(DidSubmitParameters(additionalParametersExpected = false))
 
         if (options.waitsPaymentConfirmation) {
@@ -432,7 +434,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                 paymentConfirmationPrimaryActionText = if (!customerActionMessage.isNullOrBlank())
                     uiModel.paymentConfirmationPrimaryActionText else null
             )
-            POLogger.info("Waiting for capture confirmation.")
+            logger.info("Waiting for capture confirmation.")
             dispatch(
                 WillWaitForCaptureConfirmation(
                     additionalActionExpected = updatedUiModel.showCustomerAction()
@@ -451,13 +453,13 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
             }
             return
         }
-        POLogger.info("Finished. Did not wait for capture confirmation.")
+        logger.info("Finished. Did not wait for capture confirmation.")
         _uiState.value = Success(uiModel)
     }
 
     private fun handleCaptured(uiModel: NativeAlternativePaymentMethodUiModel) {
         if (options.waitsPaymentConfirmation) {
-            POLogger.info("Success. Invoice is captured.")
+            logger.info("Success. Invoice is captured.")
             dispatch(DidCompletePayment)
         }
         animateViewTransition = true
@@ -470,7 +472,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         replaceToLocalMessage: Boolean // TODO: Delete this when backend localisation is done.
     ) {
         if (failure.invalidFields.isNullOrEmpty()) {
-            POLogger.info("Unrecoverable payment failure: %s", failure)
+            logger.info("Unrecoverable payment failure: %s", failure)
             _uiState.value = Failure(failure)
             return
         }
@@ -491,7 +493,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                 isSubmitting = false
             )
         )
-        POLogger.debug("Invalid payment parameters: %s", failure.invalidFields)
+        logger.debug("Invalid payment parameters: %s", failure.invalidFields)
         dispatch(DidFailToSubmitParameters(failure))
     }
 
@@ -512,7 +514,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
 
     fun confirmPayment() {
         _uiState.value.doWhenCapture { uiModel ->
-            POLogger.info("User confirmed that required external action is complete.")
+            logger.info("User confirmed that required external action is complete.")
             dispatch(DidConfirmPayment)
             _uiState.value = Capture(
                 uiModel.copy(paymentConfirmationPrimaryActionText = null)
@@ -535,7 +537,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
             val backoffIterator = captureRetryStrategy.newBackoffIterator()
             while (captureElapsedTime <= options.paymentConfirmationTimeoutSeconds * 1000L) {
                 val result = invoicesService.captureNativeAlternativePayment(invoiceId, gatewayConfigurationId)
-                POLogger.debug("Attempted to capture invoice.")
+                logger.debug("Attempted to capture invoice.")
                 if (isCaptureRetryable(result)) {
                     delay(timeMillis = backoffIterator.next())
                     captureElapsedTime = SystemClock.elapsedRealtime() - captureStartTime
@@ -603,7 +605,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
     fun dispatch(event: PONativeAlternativePaymentMethodEvent) {
         viewModelScope.launch {
             eventDispatcher.send(event)
-            POLogger.debug("Event has been sent: %s", event)
+            logger.debug("Event has been sent: %s", event)
         }
     }
 
@@ -611,7 +613,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
         viewModelScope.launch {
             _uiState.collect {
                 if (it is Failure) {
-                    POLogger.warn("%s", it.failure, attributes = logAttributes)
+                    logger.warn("%s", it.failure, attributes = logAttributes)
                     dispatch(DidFail(it.failure))
                 }
             }
@@ -626,7 +628,7 @@ internal class NativeAlternativePaymentMethodViewModel private constructor(
                         code = code,
                         message = message,
                         invalidFields = invalidFields
-                    ).also { POLogger.warn("View failed: %s", it, attributes = logAttributes) }
+                    ).also { logger.warn("View failed: %s", it, attributes = logAttributes) }
                 )
             )
         }

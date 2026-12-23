@@ -45,6 +45,7 @@ internal class CardUpdateViewModel private constructor(
     private val configuration: POCardUpdateConfiguration,
     private val cardsRepository: POCardsRepository,
     private val eventDispatcher: POEventDispatcher,
+    private val logger: POLogger,
     private val logAttributes: Map<String, String>
 ) : ViewModel() {
 
@@ -59,6 +60,7 @@ internal class CardUpdateViewModel private constructor(
                 configuration = configuration,
                 cardsRepository = ProcessOut.instance.cards,
                 eventDispatcher = POEventDispatcher.instance,
+                logger = ProcessOut.instance.logger,
                 logAttributes = mapOf(POLogAttribute.CARD_ID to configuration.cardId)
             ) as T
     }
@@ -84,7 +86,7 @@ internal class CardUpdateViewModel private constructor(
     init {
         collectFailure()
         shouldContinueOnFailure()
-        POLogger.info(
+        logger.info(
             message = "Card update is started: waiting for user input.",
             attributes = logAttributes
         )
@@ -164,7 +166,7 @@ internal class CardUpdateViewModel private constructor(
     private fun resolveScheme() {
         with(configuration.cardInformation) {
             if (this?.scheme == null) {
-                POLogger.info(
+                logger.info(
                     message = "Attempt to resolve card scheme.",
                     attributes = logAttributes
                 )
@@ -174,14 +176,14 @@ internal class CardUpdateViewModel private constructor(
                         cardsRepository.fetchIssuerInformation(iin)
                             .onSuccess { updateScheme(it.scheme) }
                             .onFailure { failure ->
-                                POLogger.info(
+                                logger.info(
                                     message = "Failed to resolve card scheme: %s", failure,
                                     attributes = logAttributes
                                 )
                             }
                     }
                 }.orElse {
-                    POLogger.info(
+                    logger.info(
                         message = "Failed to resolve card scheme: IIN is not available.",
                         attributes = logAttributes
                     )
@@ -216,7 +218,7 @@ internal class CardUpdateViewModel private constructor(
                 )
             )
         }
-        POLogger.info(
+        logger.info(
             message = "Card scheme is resolved: %s", scheme,
             attributes = logAttributes
         )
@@ -230,7 +232,7 @@ internal class CardUpdateViewModel private constructor(
                 ActionId.SUBMIT -> submit()
                 ActionId.CANCEL -> cancel()
             }
-            is Dismiss -> POLogger.info("Dismissed: %s", event.failure)
+            is Dismiss -> logger.info("Dismissed: %s", event.failure)
         }
     }
 
@@ -247,7 +249,7 @@ internal class CardUpdateViewModel private constructor(
             )
         }
         if (isTextChanged) {
-            POLogger.debug(
+            logger.debug(
                 message = "Field is edited by the user: %s", id,
                 attributes = logAttributes
             )
@@ -284,7 +286,7 @@ internal class CardUpdateViewModel private constructor(
 
     private fun submit() {
         if (!isCvcValid()) {
-            POLogger.debug("Ignored attempt to update the card with invalid CVC.")
+            logger.debug("Ignored attempt to update the card with invalid CVC.")
             return
         }
         updateState(
@@ -328,7 +330,7 @@ internal class CardUpdateViewModel private constructor(
     }
 
     private fun updateCard(cvc: String) {
-        POLogger.info(
+        logger.info(
             message = "Submitting card information.",
             attributes = logAttributes
         )
@@ -340,7 +342,7 @@ internal class CardUpdateViewModel private constructor(
                     cvc = cvc
                 )
             ).onSuccess { card ->
-                POLogger.info(
+                logger.info(
                     message = "Card updated successfully.",
                     attributes = logAttributes
                 )
@@ -360,7 +362,7 @@ internal class CardUpdateViewModel private constructor(
             )
             latestShouldContinueRequest = request
             eventDispatcher.send(request)
-            POLogger.info(
+            logger.info(
                 message = "Requested to decide whether the flow should continue or complete after the failure: %s", failure,
                 attributes = logAttributes
             )
@@ -376,7 +378,7 @@ internal class CardUpdateViewModel private constructor(
                 if (response.shouldContinue) {
                     handle(response.failure)
                 } else {
-                    POLogger.info(
+                    logger.info(
                         message = "Completed after the failure: %s", response.failure,
                         attributes = logAttributes
                     )
@@ -414,7 +416,7 @@ internal class CardUpdateViewModel private constructor(
             errorMessage = errorMessage,
             fields = fields
         )
-        POLogger.info(
+        logger.info(
             message = "Recovered after the failure: %s", failure,
             attributes = logAttributes
         )
@@ -435,7 +437,7 @@ internal class CardUpdateViewModel private constructor(
                     code = Cancelled,
                     message = "Cancelled by the user with secondary cancel action."
                 ).also {
-                    POLogger.info(
+                    logger.info(
                         message = "Cancelled: %s", it,
                         attributes = logAttributes
                     )
@@ -454,7 +456,7 @@ internal class CardUpdateViewModel private constructor(
         viewModelScope.launch {
             _completion.collect {
                 if (it is Failure) {
-                    POLogger.warn("%s", it.failure, attributes = logAttributes)
+                    logger.warn("%s", it.failure, attributes = logAttributes)
                 }
             }
         }

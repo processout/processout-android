@@ -5,8 +5,8 @@ import com.processout.sdk.api.model.request.DeviceData
 import com.processout.sdk.api.model.request.TelemetryRequest
 import com.processout.sdk.api.model.request.TelemetryRequest.*
 import com.processout.sdk.api.repository.TelemetryRepository
-import com.processout.sdk.core.logger.BaseLoggerService
 import com.processout.sdk.core.logger.LogEvent
+import com.processout.sdk.core.logger.LoggerDestination
 import com.processout.sdk.core.logger.POLogAttribute.CARD_ID
 import com.processout.sdk.core.logger.POLogAttribute.CUSTOMER_ID
 import com.processout.sdk.core.logger.POLogAttribute.CUSTOMER_TOKEN_ID
@@ -20,15 +20,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 internal class TelemetryService(
-    minimumLevel: POLogLevel,
-    private val repository: TelemetryRepository,
+    private val repository: Lazy<TelemetryRepository>,
     private val contextGraph: ContextGraph,
     private val scope: CoroutineScope = contextGraph.mainScope
-) : BaseLoggerService(minimumLevel) {
+) : LoggerDestination {
+
+    override val minimumLevel: POLogLevel?
+        get() = if (contextGraph.configuration.enableTelemetry) POLogLevel.WARN else null
 
     override fun log(event: LogEvent) {
         scope.launch {
-            repository.send(
+            repository.value.send(
                 event.toRequest(
                     deviceData = contextGraph.deviceData,
                     appInfo = contextGraph.configuration.applicationInformation

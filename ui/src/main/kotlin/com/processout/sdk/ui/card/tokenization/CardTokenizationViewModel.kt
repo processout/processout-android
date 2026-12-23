@@ -54,8 +54,12 @@ internal class CardTokenizationViewModel private constructor(
                     configuration = configuration,
                     cardsRepository = ProcessOut.instance.cards,
                     cardSchemeProvider = CardSchemeProvider(),
-                    addressSpecificationProvider = AddressSpecificationProvider(app),
-                    eventDispatcher = eventDispatcher
+                    addressSpecificationProvider = AddressSpecificationProvider(
+                        app = app,
+                        logger = ProcessOut.instance.logger
+                    ),
+                    eventDispatcher = eventDispatcher,
+                    logger = ProcessOut.instance.logger
                 )
             ) as T
     }

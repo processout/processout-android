@@ -36,7 +36,8 @@ internal class SavedPaymentMethodsViewModel(
                     app = app,
                     configuration = configuration,
                     invoicesService = ProcessOut.instance.invoices,
-                    customerTokensService = ProcessOut.instance.customerTokens
+                    customerTokensService = ProcessOut.instance.customerTokens,
+                    logger = ProcessOut.instance.logger
                 )
             ) as T
     }

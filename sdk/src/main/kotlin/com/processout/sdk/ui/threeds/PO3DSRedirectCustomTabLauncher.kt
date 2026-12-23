@@ -8,7 +8,6 @@ import com.processout.sdk.api.model.threeds.PO3DSRedirect
 import com.processout.sdk.api.network.ApiConstants
 import com.processout.sdk.core.POFailure
 import com.processout.sdk.core.ProcessOutResult
-import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.web.POActivityResultApi
 import com.processout.sdk.ui.web.WebAuthorizationActivityResultDispatcher
 import com.processout.sdk.ui.web.WebAuthorizationDelegate
@@ -64,12 +63,13 @@ class PO3DSRedirectCustomTabLauncher private constructor(
         returnUrl: String,
         callback: (ProcessOutResult<String>) -> Unit
     ) {
+        val logger = ProcessOut.instance.logger
         if (delegateCache.isCached()) {
             callback(
                 ProcessOutResult.Failure(
                     POFailure.Code.Generic(),
                     "Launcher is already running."
-                ).also { POLogger.debug("%s", it) }
+                ).also { logger.debug("%s", it) }
             )
             return
         }
@@ -89,7 +89,7 @@ class PO3DSRedirectCustomTabLauncher private constructor(
                 )
             )
         } else {
-            POLogger.info("Custom Chrome Tabs is not supported on device. Will use WebView.")
+            logger.info("Custom Chrome Tabs is not supported on device. Will use WebView.")
             webViewFallbackLauncher.startActivity(
                 POWebViewConfiguration(
                     uri = delegate.uri,
