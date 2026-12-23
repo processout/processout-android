@@ -59,8 +59,9 @@ class PONetcetera3DS2Service(
 
     override val version: String = VERSION
 
-    // Resolved lazily, so the service can be created before ProcessOut is configured.
-    private val logger: POLogger by lazy { ProcessOut.instance.logger }
+    // Resolved on each access, so the service works before ProcessOut is configured.
+    private val logger: POLogger
+        get() = ProcessOut.instanceOrNull?.logger ?: POLogger()
 
     private data class Encryption(
         val publicKey: String,

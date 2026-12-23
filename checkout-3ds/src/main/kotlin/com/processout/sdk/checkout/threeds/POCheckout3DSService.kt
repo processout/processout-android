@@ -56,8 +56,9 @@ class POCheckout3DSService private constructor(
 
     override val version: String = VERSION
 
-    // Resolved lazily, so the service can be created before ProcessOut is configured.
-    private val logger: POLogger by lazy { ProcessOut.instance.logger }
+    // Resolved on each access, so the service works before ProcessOut is configured.
+    private val logger: POLogger
+        get() = ProcessOut.instanceOrNull?.logger ?: POLogger()
 
     private var state: Checkout3DSServiceState = Idle
 
