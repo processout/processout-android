@@ -11,7 +11,7 @@ import org.json.JSONObject
 object POGooglePayRequestBuilder {
 
     fun isReadyToPayRequest(configuration: CardConfiguration): JSONObject =
-        baseRequest.put("allowedPaymentMethods", allowedPaymentMethods(configuration))
+        baseRequest().put("allowedPaymentMethods", allowedPaymentMethods(configuration))
 
     fun allowedPaymentMethods(configuration: CardConfiguration): JSONArray =
         JSONArray().put(cardPaymentMethod(configuration))
@@ -19,7 +19,7 @@ object POGooglePayRequestBuilder {
     fun paymentDataRequest(configuration: POGooglePayConfiguration): JSONObject =
         with(configuration) {
             val shippingAddressParameters = paymentData.shippingAddressParameters
-            val request = baseRequest
+            val request = baseRequest()
                 .put(
                     "allowedPaymentMethods", JSONArray().put(
                         cardPaymentMethod(card)
@@ -50,7 +50,7 @@ object POGooglePayRequestBuilder {
             request
         }
 
-    private val baseRequest = JSONObject()
+    private fun baseRequest() = JSONObject()
         .put("apiVersion", 2)
         .put("apiVersionMinor", 0)
 
