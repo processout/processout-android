@@ -33,50 +33,8 @@ internal class DefaultInvoicesService(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
-        @Suppress("DEPRECATION")
-        val request = request.copy(
-            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
-        )
-        val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
-        repository.authorizeInvoice(request)
-            .onSuccess { response ->
-                if (response.customerAction == null) {
-                    threeDSService.cleanup()
-                    _authorizeInvoiceResult.emit(
-                        ProcessOutResult.Success(request.invoiceId)
-                    )
-                    return@onSuccess
-                }
-                customerActionsService.handle(response.customerAction, threeDSService)
-                    .onSuccess { newSource ->
-                        authorizeInvoice(
-                            request.copy(source = newSource),
-                            threeDSService
-                        )
-                    }.onFailure { failure ->
-                        val recoveredResponse = recoverInvoiceAuthorization(
-                            failure, response.customerAction, request, logAttributes
-                        )
-                        if (recoveredResponse != null) {
-                            threeDSService.cleanup()
-                            _authorizeInvoiceResult.emit(ProcessOutResult.Success(request.invoiceId))
-                            return@onFailure
-                        }
-                        POLogger.warn(
-                            message = "Failed to authorize invoice: %s", failure,
-                            attributes = logAttributes
-                        )
-                        threeDSService.cleanup()
-                        _authorizeInvoiceResult.emit(failure)
-                    }
-            }.onFailure { failure ->
-                POLogger.warn(
-                    message = "Failed to authorize invoice: %s", failure,
-                    attributes = logAttributes
-                )
-                threeDSService.cleanup()
-                _authorizeInvoiceResult.emit(failure)
-            }
+        val result = authorizeV2(request, threeDSService).map { request.invoiceId }
+        _authorizeInvoiceResult.emit(result)
     }
 
     override fun authorizeInvoice(
@@ -84,119 +42,14 @@ internal class DefaultInvoicesService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<Unit>) -> Unit
     ): Job = scope.launch {
-        @Suppress("DEPRECATION")
-        val request = request.copy(
-            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
-        )
-        val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
-        repository.authorizeInvoice(request)
-            .onSuccess { response ->
-                if (response.customerAction == null) {
-                    threeDSService.cleanup()
-                    callback(ProcessOutResult.Success(Unit))
-                    return@onSuccess
-                }
-                customerActionsService.handle(response.customerAction, threeDSService)
-                    .onSuccess { newSource ->
-                        authorizeInvoice(
-                            request.copy(source = newSource),
-                            threeDSService,
-                            callback
-                        )
-                    }.onFailure { failure ->
-                        val recoveredResponse = recoverInvoiceAuthorization(
-                            failure, response.customerAction, request, logAttributes
-                        )
-                        if (recoveredResponse != null) {
-                            threeDSService.cleanup()
-                            callback(ProcessOutResult.Success(Unit))
-                            return@onFailure
-                        }
-                        POLogger.warn(
-                            message = "Failed to authorize invoice: %s", failure,
-                            attributes = logAttributes
-                        )
-                        threeDSService.cleanup()
-                        callback(failure)
-                    }
-            }.onFailure { failure ->
-                POLogger.warn(
-                    message = "Failed to authorize invoice: %s", failure,
-                    attributes = logAttributes
-                )
-                threeDSService.cleanup()
-                callback(failure)
-            }
+        val result = authorizeV2(request, threeDSService).map { }
+        callback(result)
     }
 
     override suspend fun authorize(
         request: POInvoiceAuthorizationRequest,
         threeDSService: PO3DSService
-    ): ProcessOutResult<Unit> {
-        @Suppress("DEPRECATION")
-        val request = request.copy(
-            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
-        )
-        val logAttributes = mapOf(POLogAttribute.INVOICE_ID to request.invoiceId)
-        return try {
-            repository.authorizeInvoice(request)
-                .fold(
-                    onSuccess = { response ->
-                        if (response.customerAction == null) {
-                            threeDSService.cleanup()
-                            return@fold ProcessOutResult.Success(Unit)
-                        }
-                        customerActionsService.handle(response.customerAction, threeDSService)
-                            .fold(
-                                onSuccess = { newSource ->
-                                    authorize(
-                                        request.copy(source = newSource),
-                                        threeDSService
-                                    )
-                                },
-                                onFailure = { failure ->
-                                    val recoveredResponse = recoverInvoiceAuthorization(
-                                        failure, response.customerAction, request, logAttributes
-                                    )
-                                    if (recoveredResponse != null) {
-                                        threeDSService.cleanup()
-                                        return@fold ProcessOutResult.Success(Unit)
-                                    }
-                                    POLogger.warn(
-                                        message = "Failed to authorize invoice: %s", failure,
-                                        attributes = logAttributes
-                                    )
-                                    threeDSService.cleanup()
-                                    failure
-                                }
-                            )
-                    },
-                    onFailure = { failure ->
-                        POLogger.warn(
-                            message = "Failed to authorize invoice: %s", failure,
-                            attributes = logAttributes
-                        )
-                        threeDSService.cleanup()
-                        failure
-                    }
-                )
-        } catch (e: CancellationException) {
-            coroutineScope {
-                val failure = ProcessOutResult.Failure(
-                    code = Cancelled,
-                    message = e.message,
-                    cause = e
-                )
-                POLogger.info(
-                    message = "Invoice authorization has been cancelled: %s", failure,
-                    attributes = logAttributes
-                )
-                threeDSService.cleanup()
-                ensureActive()
-                failure
-            }
-        }
-    }
+    ): ProcessOutResult<Unit> = authorizeV2(request, threeDSService).map { }
 
     override suspend fun authorizeV2(
         request: POInvoiceAuthorizationRequest,

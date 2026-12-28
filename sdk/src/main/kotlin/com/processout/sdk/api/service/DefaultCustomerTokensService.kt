@@ -18,8 +18,6 @@ import com.processout.sdk.core.ProcessOutResult
 import com.processout.sdk.core.fold
 import com.processout.sdk.core.logger.POLogAttribute
 import com.processout.sdk.core.logger.POLogger
-import com.processout.sdk.core.onFailure
-import com.processout.sdk.core.onSuccess
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -37,65 +35,8 @@ internal class DefaultCustomerTokensService(
         request: POAssignCustomerTokenRequest,
         threeDSService: PO3DSService
     ): Job = scope.launch {
-        @Suppress("DEPRECATION")
-        val request = request.copy(
-            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
-        )
-        val logAttributes = mapOf(
-            POLogAttribute.CUSTOMER_ID to request.customerId,
-            POLogAttribute.CUSTOMER_TOKEN_ID to request.tokenId
-        )
-        repository.assignCustomerToken(request)
-            .onSuccess { response ->
-                if (response.customerAction == null) {
-                    threeDSService.cleanup()
-                    if (response.token == null) {
-                        val failure = ProcessOutResult.Failure(
-                            code = Internal(),
-                            message = "Customer token is null."
-                        )
-                        POLogger.warn(
-                            message = "Failed to assign customer token: %s", failure,
-                            attributes = logAttributes
-                        )
-                        _assignCustomerTokenResult.emit(failure)
-                        return@onSuccess
-                    }
-                    _assignCustomerTokenResult.emit(
-                        ProcessOutResult.Success(response.token)
-                    )
-                    return@onSuccess
-                }
-                customerActionsService.handle(response.customerAction, threeDSService)
-                    .onSuccess { newSource ->
-                        assignCustomerToken(
-                            request.copy(source = newSource),
-                            threeDSService
-                        )
-                    }.onFailure { failure ->
-                        val recoveredToken = recoverCustomerTokenAssignment(
-                            failure, response.customerAction, request, logAttributes
-                        )
-                        if (recoveredToken != null) {
-                            threeDSService.cleanup()
-                            _assignCustomerTokenResult.emit(ProcessOutResult.Success(recoveredToken))
-                            return@onFailure
-                        }
-                        POLogger.warn(
-                            message = "Failed to assign customer token: %s", failure,
-                            attributes = logAttributes
-                        )
-                        threeDSService.cleanup()
-                        _assignCustomerTokenResult.emit(failure)
-                    }
-            }.onFailure { failure ->
-                POLogger.warn(
-                    message = "Failed to assign customer token: %s", failure,
-                    attributes = logAttributes
-                )
-                threeDSService.cleanup()
-                _assignCustomerTokenResult.emit(failure)
-            }
+        val result = assign(request, threeDSService)
+        _assignCustomerTokenResult.emit(result)
     }
 
     override fun assignCustomerToken(
@@ -103,64 +44,8 @@ internal class DefaultCustomerTokensService(
         threeDSService: PO3DSService,
         callback: (ProcessOutResult<POCustomerToken>) -> Unit
     ): Job = scope.launch {
-        @Suppress("DEPRECATION")
-        val request = request.copy(
-            thirdPartySdkVersion = request.thirdPartySdkVersion ?: threeDSService.version
-        )
-        val logAttributes = mapOf(
-            POLogAttribute.CUSTOMER_ID to request.customerId,
-            POLogAttribute.CUSTOMER_TOKEN_ID to request.tokenId
-        )
-        repository.assignCustomerToken(request)
-            .onSuccess { response ->
-                if (response.customerAction == null) {
-                    threeDSService.cleanup()
-                    if (response.token == null) {
-                        val failure = ProcessOutResult.Failure(
-                            code = Internal(),
-                            message = "Customer token is null."
-                        )
-                        POLogger.warn(
-                            message = "Failed to assign customer token: %s", failure,
-                            attributes = logAttributes
-                        )
-                        callback(failure)
-                        return@onSuccess
-                    }
-                    callback(ProcessOutResult.Success(response.token))
-                    return@onSuccess
-                }
-                customerActionsService.handle(response.customerAction, threeDSService)
-                    .onSuccess { newSource ->
-                        assignCustomerToken(
-                            request.copy(source = newSource),
-                            threeDSService,
-                            callback
-                        )
-                    }.onFailure { failure ->
-                        val recoveredToken = recoverCustomerTokenAssignment(
-                            failure, response.customerAction, request, logAttributes
-                        )
-                        if (recoveredToken != null) {
-                            threeDSService.cleanup()
-                            callback(ProcessOutResult.Success(recoveredToken))
-                            return@onFailure
-                        }
-                        POLogger.warn(
-                            message = "Failed to assign customer token: %s", failure,
-                            attributes = logAttributes
-                        )
-                        threeDSService.cleanup()
-                        callback(failure)
-                    }
-            }.onFailure { failure ->
-                POLogger.warn(
-                    message = "Failed to assign customer token: %s", failure,
-                    attributes = logAttributes
-                )
-                threeDSService.cleanup()
-                callback(failure)
-            }
+        val result = assign(request, threeDSService)
+        callback(result)
     }
 
     override suspend fun assign(
