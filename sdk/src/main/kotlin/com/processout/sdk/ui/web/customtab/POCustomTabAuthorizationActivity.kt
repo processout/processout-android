@@ -53,7 +53,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     private lateinit var configuration: POCustomTabConfiguration
 
     private val viewModel: CustomTabAuthorizationViewModel by viewModels {
-        CustomTabAuthorizationViewModel.Factory(this, configuration)
+        CustomTabAuthorizationViewModel.Factory(configuration)
     }
 
     @Suppress("DEPRECATION")
@@ -111,7 +111,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
 
     private fun handleUiState(uiState: CustomTabAuthorizationUiState) {
         when (uiState) {
-            is Launching -> launchCustomTab(uiState.uri)
+            is AwaitingLaunch -> launchCustomTab(uiState.uri)
             is Success -> finishWithActivityResult(
                 ProcessOutActivityResult.Success(uiState.returnUri)
             )
@@ -122,26 +122,30 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
                     message = "Cancelled by the user with back press, gesture or cancel action."
                 )
             )
-            is Timeout -> handleTimeout(uiState.clearBackStack)
+            is Timeout -> finishWithTimeoutIfPossible(uiState.clearBackStack)
             else -> {}
         }
     }
 
     private fun launchCustomTab(uri: Uri) {
-        CustomTabsIntent.Builder()
+        val builder = CustomTabsIntent.Builder()
             .setStartAnimations(this, R.anim.po_slide_in_right, R.anim.po_slide_out_left)
             .setExitAnimations(this, R.anim.po_slide_in_left, R.anim.po_slide_out_right)
             .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
             .setSendToExternalDefaultHandlerEnabled(true)
-            .build()
-            .also {
-                it.intent.setPackage(CHROME_PACKAGE)
-                it.launchUrl(this, uri)
-            }
-        viewModel.onLaunched()
+        viewModel.session?.let {
+            builder.setSession(it)
+        }
+        builder.build().also {
+            it.intent.setPackage(CHROME_PACKAGE)
+            it.launchUrl(this, uri)
+        }
+        viewModel.setLaunchedState()
     }
 
-    private fun handleTimeout(clearBackStack: Boolean) {
+    // region Completion Handling
+
+    private fun finishWithTimeoutIfPossible(clearBackStack: Boolean) {
         if (clearBackStack) {
             intent.let {
                 it.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -156,20 +160,25 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     }
 
     private fun finishWithActivityResult(result: ProcessOutActivityResult<Uri>) {
-        if (!isFinishing) {
-            result.onFailure { POLogger.info("Custom Chrome Tabs failure: %s", it) }
-            when (configuration.resultApi) {
-                Android -> when (result) {
-                    is ProcessOutActivityResult.Success -> setActivityResult(RESULT_OK, result)
-                    is ProcessOutActivityResult.Failure -> setActivityResult(RESULT_CANCELED, result)
-                }
-                Dispatcher -> resultDispatcher.dispatch(result)
-            }
-            finish()
+        if (isFinishing) {
+            return
         }
+        result.onFailure {
+            POLogger.info("Custom Chrome Tabs failure: %s", it)
+        }
+        when (configuration.resultApi) {
+            Android -> when (result) {
+                is ProcessOutActivityResult.Success -> setActivityResult(RESULT_OK, result)
+                is ProcessOutActivityResult.Failure -> setActivityResult(RESULT_CANCELED, result)
+            }
+            Dispatcher -> resultDispatcher.dispatch(result)
+        }
+        finish()
     }
 
     private fun setActivityResult(resultCode: Int, result: ProcessOutActivityResult<Uri>) {
         setResult(resultCode, Intent().putExtra(EXTRA_RESULT, result))
     }
+
+    // endregion
 }

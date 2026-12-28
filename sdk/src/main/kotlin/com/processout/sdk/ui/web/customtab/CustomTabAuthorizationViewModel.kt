@@ -1,50 +1,56 @@
 package com.processout.sdk.ui.web.customtab
 
+import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import androidx.lifecycle.AbstractSavedStateViewModelFactory
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsServiceConnection
+import androidx.browser.customtabs.CustomTabsSession
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.savedstate.SavedStateRegistryOwner
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.processout.sdk.api.service.POBrowserCapabilitiesService.Companion.CHROME_PACKAGE
 import com.processout.sdk.core.logger.POLogger
 import com.processout.sdk.ui.web.customtab.CustomTabAuthorizationUiState.*
 import com.processout.sdk.ui.web.customtab.POCustomTabAuthorizationActivityContract.Companion.EXTRA_FORCE_FINISH
 import com.processout.sdk.ui.web.customtab.POCustomTabAuthorizationActivityContract.Companion.EXTRA_TIMEOUT_FINISH
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class CustomTabAuthorizationViewModel private constructor(
     private val savedState: SavedStateHandle,
-    private val configuration: POCustomTabConfiguration
+    private val configuration: POCustomTabConfiguration,
+    private val application: Application
 ) : ViewModel() {
 
     internal class Factory(
-        owner: SavedStateRegistryOwner,
         private val configuration: POCustomTabConfiguration
-    ) : AbstractSavedStateViewModelFactory(owner, defaultArgs = null) {
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(key: String, modelClass: Class<T>, handle: SavedStateHandle): T =
-            CustomTabAuthorizationViewModel(handle, configuration) as T
-    }
-
-    companion object {
-        private const val KEY_SAVED_STATE = "CustomTabAuthorizationUiState"
-        private const val CANCELLATION_DELAY_MS = 700L
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
+            CustomTabAuthorizationViewModel(
+                savedState = extras.createSavedStateHandle(),
+                configuration = configuration,
+                application = requireNotNull(extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            ) as T
     }
 
     val uiState = savedState.getStateFlow<CustomTabAuthorizationUiState>(KEY_SAVED_STATE, Initial)
 
-    private val timeoutHandler by lazy { Handler(Looper.getMainLooper()) }
-
-    private val cancellationRunnable = Runnable { savedState[KEY_SAVED_STATE] = Cancelled }
-
-    init {
-        configuration.timeoutSeconds?.let {
-            timeoutHandler.postDelayed(
-                { savedState[KEY_SAVED_STATE] = Timeout(clearBackStack = true) },
-                TimeUnit.SECONDS.toMillis(it.toLong())
-            )
+    fun setLaunchedState() {
+        if (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE) !is AwaitingLaunch) {
+            return
         }
+        savedState[KEY_SAVED_STATE] = Launched
+        POLogger.info("Custom Chrome Tabs has launched URL: %s", configuration.uri)
     }
 
     fun onResume(intent: Intent) {
@@ -56,11 +62,6 @@ internal class CustomTabAuthorizationViewModel private constructor(
             savedState[KEY_SAVED_STATE] = Timeout(clearBackStack = false)
             return
         }
-        val uiState = savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE)
-        if (uiState == Initial) {
-            savedState[KEY_SAVED_STATE] = Launching(configuration.uri)
-            return
-        }
         val returnUri = intent.data
         if (returnUri != null) {
             POLogger.info("Custom Chrome Tabs has been redirected to return URI: %s", returnUri)
@@ -68,8 +69,8 @@ internal class CustomTabAuthorizationViewModel private constructor(
             savedState[KEY_SAVED_STATE] = Success(returnUri)
             return
         }
-        when (uiState) {
-            is Launching, Launched ->
+        when (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE)) {
+            is AwaitingLaunch, Launched ->
                 // Delay cancellation as return URI still can be received by a deep link shortly in the following scenario:
                 // 1) Activity and ViewModel has been destroyed while user is on the Custom Tab.
                 // 2) User has left Custom Tab immediately after passing the challenge (phone call, other app, home screen, etc...)
@@ -83,12 +84,95 @@ internal class CustomTabAuthorizationViewModel private constructor(
         }
     }
 
-    fun onLaunched() {
-        savedState[KEY_SAVED_STATE] = Launched
-        POLogger.info("Custom Chrome Tabs has launched URL: %s", configuration.uri)
+    override fun onCleared() {
+        serviceConnection?.let {
+            runCatching { application.unbindService(it) }
+        }
+        timeoutHandler.removeCallbacksAndMessages(null)
     }
 
-    override fun onCleared() {
-        timeoutHandler.removeCallbacksAndMessages(null)
+    private companion object {
+        private const val KEY_SAVED_STATE = "CustomTabAuthorizationUiState"
+        private const val CANCELLATION_DELAY_MS = 700L
+        private const val SESSION_TIMEOUT_MS = 2000L
+    }
+
+    // region Cancellation
+
+    private val timeoutHandler by lazy {
+        Handler(Looper.getMainLooper())
+    }
+
+    private val cancellationRunnable = Runnable {
+        savedState[KEY_SAVED_STATE] = Cancelled
+    }
+
+    private fun configureTimeout() {
+        configuration.timeoutSeconds?.let {
+            timeoutHandler.postDelayed(
+                { savedState[KEY_SAVED_STATE] = Timeout(clearBackStack = true) },
+                TimeUnit.SECONDS.toMillis(it.toLong())
+            )
+        }
+    }
+
+    // endregion
+    // region Custom Tabs Session Management
+
+    /**
+     * Session lets Chrome know which app launched the tab, so it can redirect back to it without a prompt.
+     * Available when the state is [AwaitingLaunch], unless Chrome didn't provide it in time.
+     */
+    var session: CustomTabsSession? = null
+        private set
+
+    private var serviceConnection: CustomTabsServiceConnection? = null
+
+    private fun setPreparingState() {
+        when (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE) ?: Initial) {
+            Initial, Preparing -> {}
+            else -> return // Restored after process death: the tab was already launched or the flow has completed.
+        }
+        savedState[KEY_SAVED_STATE] = Preparing
+        viewModelScope.launch {
+            session = withTimeoutOrNull(SESSION_TIMEOUT_MS.milliseconds) {
+                createSession()
+            }
+            if (session == null) {
+                POLogger.info("Custom Chrome Tabs session is not available, launching without it.")
+            }
+            // Keep the state if it was changed meanwhile, e.g. by timeout.
+            if (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE) == Preparing) {
+                savedState[KEY_SAVED_STATE] = AwaitingLaunch(configuration.uri)
+            }
+        }
+    }
+
+    private suspend fun createSession(): CustomTabsSession? {
+        val session = CompletableDeferred<CustomTabsSession?>()
+        val connection = object : CustomTabsServiceConnection() {
+            override fun onCustomTabsServiceConnected(name: ComponentName, client: CustomTabsClient) {
+                session.complete(client.newSession(null))
+            }
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                session.complete(null)
+            }
+        }
+        serviceConnection = connection
+        val isBound = runCatching {
+            CustomTabsClient.bindCustomTabsService(application, CHROME_PACKAGE, connection)
+        }.getOrDefault(false)
+        if (!isBound) {
+            return null
+        }
+        return session.await()
+    }
+
+    // endregion
+
+    init {
+        configureTimeout()
+        setPreparingState()
     }
 }
