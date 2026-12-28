@@ -58,6 +58,8 @@ interface POInvoicesService {
 
     /**
      * Authorize invoice with the given request and 3DS service implementation.
+     *
+     * If the customer cancels during a web redirect, the SDK validates the cancellation with the backend.
      */
     suspend fun authorize(
         request: POInvoiceAuthorizationRequest,
@@ -67,6 +69,8 @@ interface POInvoicesService {
     /**
      * Authorize invoice with the given request and 3DS service implementation.
      * Provides the result with [POInvoiceAuthorizationResponse].
+     *
+     * If the customer cancels during a web redirect, the SDK validates the cancellation with the backend.
      */
     suspend fun authorizeV2(
         request: POInvoiceAuthorizationRequest,

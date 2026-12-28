@@ -54,6 +54,14 @@ internal class DefaultInvoicesService(
                             threeDSService
                         )
                     }.onFailure { failure ->
+                        val recoveredResponse = recoverInvoiceAuthorization(
+                            failure, response.customerAction, request, logAttributes
+                        )
+                        if (recoveredResponse != null) {
+                            threeDSService.cleanup()
+                            _authorizeInvoiceResult.emit(ProcessOutResult.Success(request.invoiceId))
+                            return@onFailure
+                        }
                         POLogger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
@@ -96,6 +104,14 @@ internal class DefaultInvoicesService(
                             callback
                         )
                     }.onFailure { failure ->
+                        val recoveredResponse = recoverInvoiceAuthorization(
+                            failure, response.customerAction, request, logAttributes
+                        )
+                        if (recoveredResponse != null) {
+                            threeDSService.cleanup()
+                            callback(ProcessOutResult.Success(Unit))
+                            return@onFailure
+                        }
                         POLogger.warn(
                             message = "Failed to authorize invoice: %s", failure,
                             attributes = logAttributes
@@ -139,6 +155,13 @@ internal class DefaultInvoicesService(
                                     )
                                 },
                                 onFailure = { failure ->
+                                    val recoveredResponse = recoverInvoiceAuthorization(
+                                        failure, response.customerAction, request, logAttributes
+                                    )
+                                    if (recoveredResponse != null) {
+                                        threeDSService.cleanup()
+                                        return@fold ProcessOutResult.Success(Unit)
+                                    }
                                     POLogger.warn(
                                         message = "Failed to authorize invoice: %s", failure,
                                         attributes = logAttributes
@@ -205,6 +228,18 @@ internal class DefaultInvoicesService(
                                     )
                                 },
                                 onFailure = { failure ->
+                                    val recoveredResponse = recoverInvoiceAuthorization(
+                                        failure, response.customerAction, request, logAttributes
+                                    )
+                                    if (recoveredResponse != null) {
+                                        threeDSService.cleanup()
+                                        return@fold ProcessOutResult.Success(
+                                            POInvoiceAuthorizationResponse(
+                                                outcome = recoveredResponse.outcome,
+                                                customerTokenId = recoveredResponse.customerTokenId
+                                            )
+                                        )
+                                    }
                                     POLogger.warn(
                                         message = "Failed to authorize invoice: %s", failure,
                                         attributes = logAttributes
@@ -326,4 +361,42 @@ internal class DefaultInvoicesService(
         request: PONativeAlternativePaymentUrlResolutionRequest
     ): ProcessOutResult<PONativeAlternativePaymentUrlResolutionResponse> =
         repository.resolveUrl(request)
+
+    /**
+     * Attempts to continue the authorization if the customer closed the web page.
+     *
+     * @return The response of the backend if it doesn't require another action.
+     * If the failure isn't recoverable or the backend doesn't complete the authorization, returns _null_.
+     */
+    private suspend fun recoverInvoiceAuthorization(
+        failure: ProcessOutResult.Failure,
+        customerAction: CustomerAction,
+        lastRequest: POInvoiceAuthorizationRequest,
+        logAttributes: Map<String, String>
+    ): InvoiceAuthorizationResponse? {
+        if (!customerActionsService.canRecover(failure, customerAction)) {
+            return null
+        }
+        // Empty source continues the started payment, whereas the last source could be an already used fingerprint.
+        return repository.authorizeInvoice(lastRequest.copy(source = String()))
+            .fold(
+                onSuccess = { response ->
+                    if (response.customerAction == null) {
+                        return@fold response
+                    }
+                    POLogger.info(
+                        message = "Unable to recover invoice authorization, customer action is still required.",
+                        attributes = logAttributes
+                    )
+                    null
+                },
+                onFailure = { recoveryFailure ->
+                    POLogger.info(
+                        message = "Failed to recover invoice authorization: %s", recoveryFailure,
+                        attributes = logAttributes
+                    )
+                    null
+                }
+            )
+    }
 }
