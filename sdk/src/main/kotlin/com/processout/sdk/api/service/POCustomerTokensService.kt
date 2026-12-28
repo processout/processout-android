@@ -58,6 +58,8 @@ interface POCustomerTokensService {
     /**
      * Assign new source to the existing customer token and optionally verify it
      * with the given request and 3DS service implementation.
+     *
+     * If the customer cancels during a web redirect, the SDK validates the cancellation with the backend.
      */
     suspend fun assign(
         request: POAssignCustomerTokenRequest,

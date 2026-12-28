@@ -7,6 +7,7 @@ import com.processout.sdk.api.model.threeds.PO3DS2AuthenticationRequest
 import com.processout.sdk.api.model.threeds.PO3DS2Challenge
 import com.processout.sdk.api.model.threeds.PO3DS2Configuration
 import com.processout.sdk.api.model.threeds.PO3DSRedirect
+import com.processout.sdk.core.POFailure.Code.Cancelled
 import com.processout.sdk.core.POFailure.Code.Internal
 import com.processout.sdk.core.POFailure.Code.Timeout
 import com.processout.sdk.core.ProcessOutResult
@@ -62,6 +63,19 @@ internal class DefaultCustomerActionsService(
                 POLogger.error("%s", failure)
                 failure
             }
+        }
+    }
+
+    override fun canRecover(
+        failure: ProcessOutResult.Failure,
+        customerAction: CustomerAction
+    ): Boolean {
+        if (failure.code != Cancelled) {
+            return false
+        }
+        return when (customerAction.type()) {
+            REDIRECT, URL -> true
+            FINGERPRINT, FINGERPRINT_MOBILE, CHALLENGE_MOBILE, UNSUPPORTED -> false
         }
     }
 
