@@ -122,7 +122,7 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
                     message = "Cancelled by the user with back press, gesture or cancel action."
                 )
             )
-            is Timeout -> finishWithTimeoutIfPossible(uiState.clearBackStack)
+            is Timeout -> handleTimeout(uiState.clearBackStack)
             else -> {}
         }
     }
@@ -140,12 +140,10 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
             it.intent.setPackage(CHROME_PACKAGE)
             it.launchUrl(this, uri)
         }
-        viewModel.setLaunchedState()
+        viewModel.onLaunched()
     }
 
-    // region Completion Handling
-
-    private fun finishWithTimeoutIfPossible(clearBackStack: Boolean) {
+    private fun handleTimeout(clearBackStack: Boolean) {
         if (clearBackStack) {
             intent.let {
                 it.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -179,6 +177,4 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     private fun setActivityResult(resultCode: Int, result: ProcessOutActivityResult<Uri>) {
         setResult(resultCode, Intent().putExtra(EXTRA_RESULT, result))
     }
-
-    // endregion
 }
