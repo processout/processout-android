@@ -11,6 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import com.processout.sdk.R
 import com.processout.sdk.api.dispatcher.POEventDispatcher
 import com.processout.sdk.api.model.event.PODeepLinkReceivedEvent
@@ -111,7 +112,10 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
 
     private fun handleUiState(uiState: CustomTabAuthorizationUiState) {
         when (uiState) {
-            is AwaitingLaunch -> launchCustomTab(uiState.uri)
+            is AwaitingLaunch -> lifecycleScope.launch {
+                // Launch only while resumed, as an activity can't be started from the background.
+                lifecycle.withResumed { launchCustomTab(uiState.uri) }
+            }
             is Success -> finishWithActivityResult(
                 ProcessOutActivityResult.Success(uiState.returnUri)
             )
@@ -128,6 +132,10 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     }
 
     private fun launchCustomTab(uri: Uri) {
+        // Skip if the state has changed while waiting to launch, e.g. by timeout.
+        if (viewModel.uiState.value !is AwaitingLaunch) {
+            return
+        }
         val builder = CustomTabsIntent.Builder()
             .setStartAnimations(this, R.anim.po_slide_in_right, R.anim.po_slide_out_left)
             .setExitAnimations(this, R.anim.po_slide_in_left, R.anim.po_slide_out_right)

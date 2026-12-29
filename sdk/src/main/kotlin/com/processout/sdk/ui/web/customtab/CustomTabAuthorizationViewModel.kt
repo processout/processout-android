@@ -88,7 +88,7 @@ internal class CustomTabAuthorizationViewModel private constructor(
             return
         }
         when (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE)) {
-            is AwaitingLaunch, Launched -> {
+            Launched -> {
                 // Delay cancellation as return URI still can be received by a deep link shortly in the following scenario:
                 // 1) Activity and ViewModel has been destroyed while user is on the Custom Tab.
                 // 2) User has left Custom Tab immediately after passing the challenge (phone call, other app, home screen, etc...)
