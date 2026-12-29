@@ -18,7 +18,9 @@ import com.processout.sdk.ui.web.customtab.CustomTabAuthorizationUiState.*
 import com.processout.sdk.ui.web.customtab.POCustomTabAuthorizationActivityContract.Companion.EXTRA_FORCE_FINISH
 import com.processout.sdk.ui.web.customtab.POCustomTabAuthorizationActivityContract.Companion.EXTRA_TIMEOUT_FINISH
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -69,6 +71,16 @@ internal class CustomTabAuthorizationViewModel private constructor(
         }
         savedState[KEY_SAVED_STATE] = Launched
         POLogger.info("Custom Chrome Tabs has launched URL: %s", configuration.uri)
+    }
+
+    fun onBackPressed() {
+        when (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE)) {
+            // The tab isn't launched yet.
+            Preparing, is AwaitingLaunch -> savedState[KEY_SAVED_STATE] = Cancelled
+            // Ignore to avoid finishing activity without a result.
+            // Cancelled result will be provided from onResume() when going back from the Custom Tab.
+            else -> {}
+        }
     }
 
     fun onResume(intent: Intent) {
@@ -124,7 +136,8 @@ internal class CustomTabAuthorizationViewModel private constructor(
 
     private fun setPreparingState() {
         when (savedState.get<CustomTabAuthorizationUiState>(KEY_SAVED_STATE) ?: Initial) {
-            Initial, Preparing -> {}
+            // The tab isn't launched yet. The session isn't saved, so it's created again after process death.
+            Initial, Preparing, is AwaitingLaunch -> {}
             else -> return // Restored after process death: the tab was already launched or the flow has completed.
         }
         savedState[KEY_SAVED_STATE] = Preparing
@@ -143,14 +156,16 @@ internal class CustomTabAuthorizationViewModel private constructor(
     }
 
     private suspend fun createSession(): CustomTabsSession? {
-        val session = CompletableDeferred<CustomTabsSession?>()
+        val connectedClient = CompletableDeferred<CustomTabsClient?>()
         val connection = object : CustomTabsServiceConnection() {
             override fun onCustomTabsServiceConnected(name: ComponentName, client: CustomTabsClient) {
-                session.complete(client.newSession(null))
+                connectedClient.complete(client)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
-                session.complete(null)
+                connectedClient.complete(null)
+                // Session isn't valid after Chrome disconnects.
+                session = null
             }
         }
         serviceConnection = connection
@@ -160,7 +175,13 @@ internal class CustomTabAuthorizationViewModel private constructor(
         if (!isBound) {
             return null
         }
-        return session.await()
+        val client = connectedClient.await() ?: return null
+        // Creating a session is a blocking call to Chrome, so it runs off the main thread.
+        // Awaiting the result lets the timeout expire even if the call doesn't return.
+        return viewModelScope.async(Dispatchers.IO) {
+            // Binder call can throw other than RemoteException, e.g. SecurityException.
+            runCatching { client.newSession(null) }.getOrNull()
+        }.await()
     }
 
     private companion object {

@@ -61,8 +61,9 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this) {
-            // Ignore back press to avoid finishing activity without a result.
-            // Cancelled result will be provided from onResume() when going back from the Custom Tab.
+            if (::configuration.isInitialized) {
+                viewModel.onBackPressed()
+            }
         }
 
         if (intent.getBooleanExtra(EXTRA_FORCE_FINISH, false)) {
