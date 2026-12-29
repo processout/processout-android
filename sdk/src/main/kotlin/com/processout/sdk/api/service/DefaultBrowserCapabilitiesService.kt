@@ -10,14 +10,18 @@ internal class DefaultBrowserCapabilitiesService(
     private val contextGraph: ContextGraph
 ) : POBrowserCapabilitiesService {
 
-    override fun isCustomTabsSupported(): Boolean =
-        runCatching {
-            CustomTabsClient.bindCustomTabsService(
-                contextGraph.configuration.application,
-                CHROME_PACKAGE,
-                NoOpCustomTabsServiceConnection()
-            )
+    override fun isCustomTabsSupported(): Boolean {
+        val context = contextGraph.configuration.application
+        val connection = NoOpCustomTabsServiceConnection()
+        val isSupported = runCatching {
+            CustomTabsClient.bindCustomTabsService(context, CHROME_PACKAGE, connection)
         }.getOrDefault(false)
+        // Unbind even if binding has failed to release the connection.
+        runCatching {
+            context.unbindService(connection)
+        }
+        return isSupported
+    }
 
     private class NoOpCustomTabsServiceConnection : CustomTabsServiceConnection() {
         override fun onCustomTabsServiceConnected(

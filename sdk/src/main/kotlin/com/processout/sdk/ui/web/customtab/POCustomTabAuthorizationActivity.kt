@@ -11,6 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import com.processout.sdk.R
 import com.processout.sdk.api.dispatcher.POEventDispatcher
 import com.processout.sdk.api.model.event.PODeepLinkReceivedEvent
@@ -53,15 +54,16 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     private lateinit var configuration: POCustomTabConfiguration
 
     private val viewModel: CustomTabAuthorizationViewModel by viewModels {
-        CustomTabAuthorizationViewModel.Factory(this, configuration)
+        CustomTabAuthorizationViewModel.Factory(configuration)
     }
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this) {
-            // Ignore back press to avoid finishing activity without a result.
-            // Cancelled result will be provided from onResume() when going back from the Custom Tab.
+            if (::configuration.isInitialized) {
+                viewModel.onBackPressed()
+            }
         }
 
         if (intent.getBooleanExtra(EXTRA_FORCE_FINISH, false)) {
@@ -111,7 +113,10 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
 
     private fun handleUiState(uiState: CustomTabAuthorizationUiState) {
         when (uiState) {
-            is Launching -> launchCustomTab(uiState.uri)
+            is AwaitingLaunch -> lifecycleScope.launch {
+                // Launch only while resumed, as an activity can't be started from the background.
+                lifecycle.withResumed { launchCustomTab(uiState.uri) }
+            }
             is Success -> finishWithActivityResult(
                 ProcessOutActivityResult.Success(uiState.returnUri)
             )
@@ -128,16 +133,22 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     }
 
     private fun launchCustomTab(uri: Uri) {
-        CustomTabsIntent.Builder()
+        // Skip if the state has changed while waiting to launch, e.g. by timeout.
+        if (viewModel.uiState.value !is AwaitingLaunch) {
+            return
+        }
+        val builder = CustomTabsIntent.Builder()
             .setStartAnimations(this, R.anim.po_slide_in_right, R.anim.po_slide_out_left)
             .setExitAnimations(this, R.anim.po_slide_in_left, R.anim.po_slide_out_right)
             .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
             .setSendToExternalDefaultHandlerEnabled(true)
-            .build()
-            .also {
-                it.intent.setPackage(CHROME_PACKAGE)
-                it.launchUrl(this, uri)
-            }
+        viewModel.session?.let {
+            builder.setSession(it)
+        }
+        builder.build().also {
+            it.intent.setPackage(CHROME_PACKAGE)
+            it.launchUrl(this, uri)
+        }
         viewModel.onLaunched()
     }
 
@@ -156,17 +167,20 @@ class POCustomTabAuthorizationActivity : AppCompatActivity() {
     }
 
     private fun finishWithActivityResult(result: ProcessOutActivityResult<Uri>) {
-        if (!isFinishing) {
-            result.onFailure { POLogger.info("Custom Chrome Tabs failure: %s", it) }
-            when (configuration.resultApi) {
-                Android -> when (result) {
-                    is ProcessOutActivityResult.Success -> setActivityResult(RESULT_OK, result)
-                    is ProcessOutActivityResult.Failure -> setActivityResult(RESULT_CANCELED, result)
-                }
-                Dispatcher -> resultDispatcher.dispatch(result)
-            }
-            finish()
+        if (isFinishing) {
+            return
         }
+        result.onFailure {
+            POLogger.info("Custom Chrome Tabs failure: %s", it)
+        }
+        when (configuration.resultApi) {
+            Android -> when (result) {
+                is ProcessOutActivityResult.Success -> setActivityResult(RESULT_OK, result)
+                is ProcessOutActivityResult.Failure -> setActivityResult(RESULT_CANCELED, result)
+            }
+            Dispatcher -> resultDispatcher.dispatch(result)
+        }
+        finish()
     }
 
     private fun setActivityResult(resultCode: Int, result: ProcessOutActivityResult<Uri>) {

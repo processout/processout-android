@@ -10,7 +10,10 @@ internal sealed class CustomTabAuthorizationUiState : Parcelable {
     data object Initial : CustomTabAuthorizationUiState()
 
     @Parcelize
-    data class Launching(val uri: Uri) : CustomTabAuthorizationUiState()
+    data object Preparing : CustomTabAuthorizationUiState()
+
+    @Parcelize
+    data class AwaitingLaunch(val uri: Uri) : CustomTabAuthorizationUiState()
 
     @Parcelize
     data object Launched : CustomTabAuthorizationUiState()
